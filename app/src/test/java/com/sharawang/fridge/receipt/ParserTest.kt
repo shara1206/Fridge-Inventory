@@ -32,6 +32,7 @@ class ParserTest {
         val receipts = listOf(
             SampleReceipts.H_MART,
             SampleReceipts.TT,
+            SampleReceipts.TT_US,
             SampleReceipts.TRADER_JOES,
             SampleReceipts.WHOLE_FOODS,
             SampleReceipts.UNKNOWN_STORE
@@ -93,6 +94,40 @@ class ParserTest {
         assertEquals(LocalDate.of(2026, 4, 15), receipt.purchasedOn)
         val dumplings = receipt.lines.first { it.name.contains("Dumpling") }
         assertEquals(2.0, dumplings.quantity, 0.001)
+    }
+
+    @Test
+    fun `tt us reads every item date and total`() {
+        val receipt = parse(SampleReceipts.TT_US)
+        assertEquals(Store.TT, receipt.store)
+        assertEquals(LocalDate.of(2026, 12, 8), receipt.purchasedOn)
+        assertEquals(8496, receipt.totalCents)
+        assertEquals(17, receipt.lines.size)
+        assertEquals(8445, receipt.lines.sumOf { it.priceCents ?: 0 }) // SUB TOTAL
+    }
+
+    @Test
+    fun `tt us puts weight and multi buy lines on the item above them`() {
+        val receipt = parse(SampleReceipts.TT_US)
+        val lotus = receipt.lines.first { it.name == "Lotus Root" }
+        assertEquals(1.22, lotus.quantity, 0.001)
+        assertEquals(242, lotus.priceCents)
+        assertEquals(40, receipt.lines.first { it.name == "Sing Gua" }.priceCents)
+        val coconut = receipt.lines.first { it.name == "Easy Open Coconut" }
+        assertEquals(3.0, coconut.quantity, 0.001)
+        assertEquals(1000, coconut.priceCents)
+        assertEquals(1.0, receipt.lines.first { it.name == "Green Onion" }.quantity, 0.001)
+    }
+
+    @Test
+    fun `tt us drops fp flags sale tags and the card slip`() {
+        val receipt = parse(SampleReceipts.TT_US)
+        assertTrue(names(receipt).contains("Vita Chrysanthemum Tea"))
+        assertTrue(names(receipt).contains("Five Rams Chocolate Ice Cream Cone"))
+        val unexpected = Regex("""\bFP\b|SALE|Amount|Usd|Points""", RegexOption.IGNORE_CASE)
+        names(receipt).forEach { name ->
+            assertTrue("unexpected item: '$name'", !unexpected.containsMatchIn(name))
+        }
     }
 
     // ---- Trader Joe's ------------------------------------------------------

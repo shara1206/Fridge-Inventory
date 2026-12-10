@@ -29,7 +29,7 @@ abstract class LineBasedParser : ReceiptParser {
     protected open val extraAbbreviations: Map<String, String> = emptyMap()
 
     override fun parse(rawText: String): ParsedReceipt {
-        val rawLines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val rawLines = preprocess(rawText.lines().map { it.trim() }.filter { it.isNotEmpty() })
         val items = mutableListOf<ParsedLine>()
         var pendingQuantity: Double? = null
 
@@ -75,6 +75,12 @@ abstract class LineBasedParser : ReceiptParser {
     }
 
     // ---- overridable pieces -------------------------------------------------
+
+    /**
+     * Lets a store rewrite its trimmed, non-blank lines into the shared shape before parsing,
+     * e.g. drop a trailing card slip or move a price onto the line with the item name.
+     */
+    protected open fun preprocess(lines: List<String>): List<String> = lines
 
     protected open fun isNoise(line: String): Boolean {
         val upper = line.uppercase()

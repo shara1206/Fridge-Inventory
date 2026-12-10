@@ -102,16 +102,29 @@ function isoOrNull(year, month, day) {
  * passes its own noise patterns, abbreviations and code stripping.
  */
 export class LineBasedParser {
-  constructor({ store, matches, extraNoise = [], extraAbbreviations = {}, stripCodes }) {
+  constructor({
+    store, matches, extraNoise = [], extraAbbreviations = {}, stripCodes, preprocess,
+  }) {
     this.store = store;
     this.matches = matches;
     this.extraNoise = extraNoise;
     this.abbreviations = { ...COMMON_ABBREVIATIONS, ...extraAbbreviations };
     if (stripCodes) this.stripCodes = stripCodes;
+    if (preprocess) this.preprocess = preprocess;
+  }
+
+  /**
+   * Lets a store rewrite its trimmed, non-blank lines into the shared shape before parsing,
+   * e.g. drop a trailing card slip or move a price onto the line with the item name.
+   */
+  preprocess(lines) {
+    return lines;
   }
 
   parse(rawText) {
-    const rawLines = rawText.split(/\r\n|\n|\r/).map((l) => l.trim()).filter((l) => l !== '');
+    const rawLines = this.preprocess(
+      rawText.split(/\r\n|\n|\r/).map((l) => l.trim()).filter((l) => l !== ''),
+    );
     const items = [];
     let pendingQuantity = null;
 
@@ -255,6 +268,12 @@ const hmart = new LineBasedParser({
   },
 });
 
+const TT_SALE_PREFIX = /^\(SALE\)\s*/i;
+const TT_FP_FLAG = /\s+FP$/;
+const TT_CARD_SLIP_RULE = /^=[=\s]{4,}$/;
+const TT_PRICED_MULTIPLIER =
+  /^(.*@\s*\S+)\s+((?:FP\s+)?[$]?\d{1,3}(?:,\d{3})*\.\d{2}\s*[A-Za-z]?)$/;
+
 const tt = new LineBasedParser({
   store: 'TT',
   matches: (text) => {
@@ -267,6 +286,7 @@ const tt = new LineBasedParser({
     /\bAIR\s?MILES\b|\bT&T\s?REWARD/,
     /\bCAD\b|\bDEPOSIT\b|\bENVIRO\b|\bECO\s?FEE\b/,
     /\bDEBIT\s?CARD\b|\bINTERAC\b/,
+    /\bUSD\b|\bAMOUNT\b/,
   ],
   extraAbbreviations: {
     CHOY: 'Choy', BOKCHY: 'Bok Choy', GAILAN: 'Gai Lan',
@@ -274,11 +294,36 @@ const tt = new LineBasedParser({
     WNTN: 'Wonton', DMPL: 'Dumpling', BBQ: 'BBQ',
     SHTKE: 'Shiitake', SHIITK: 'Shiitake', LTS: 'Lotus',
     PORKBLY: 'Pork Belly', FSH: 'Fish', STMD: 'Steamed',
+    INST: 'Instant', VERS: 'Version', IC: 'Ice Cream',
+    ICECREAM: 'Ice Cream', PEATIPS: 'Pea Tips',
   },
-  // Item codes at T&T can be 5–13 digits and sometimes trail the Chinese name.
+  // Item codes at T&T can be 5–13 digits and sometimes trail the Chinese name. US receipts
+  // also leave an "FP" flag before the price and may start a name with "(SALE)".
   stripCodes(name) {
-    return LineBasedParser.prototype.stripCodes.call(this, name)
-      .replace(/\s+\d{5,}\s*/g, ' ').trim();
+    return LineBasedParser.prototype.stripCodes.call(this, name.replace(TT_SALE_PREFIX, ''))
+      .replace(/\s+\d{5,}\s*/g, ' ')
+      .replace(TT_FP_FLAG, '')
+      .trim();
+  },
+  // US stores put weighed / multi-buy items on two lines with the price on the second:
+  // `LOTUS ROOT` / `1.22 lb @ $1.98/lb  FP $2.42` becomes `LOTUS ROOT  FP $2.42` /
+  // `1.22 lb @ $1.98/lb`, the "item, then its weight" shape the base parser reads. Stops at
+  // the card slip after a row of `=`, which repeats the total as "AMOUNT USD$ ...".
+  preprocess(lines) {
+    const out = [];
+    for (const line of lines) {
+      if (TT_CARD_SLIP_RULE.test(line)) break;
+      const priced = TT_PRICED_MULTIPLIER.exec(line);
+      const previous = out[out.length - 1];
+      if (priced && multiplierQuantity(line) !== null && previous !== undefined &&
+        trailingPriceCents(previous) === null && multiplierQuantity(previous) === null) {
+        out[out.length - 1] = `${previous}  ${priced[2]}`;
+        out.push(priced[1]);
+      } else {
+        out.push(line);
+      }
+    }
+    return out;
   },
 });
 

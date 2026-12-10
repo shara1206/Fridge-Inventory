@@ -39,6 +39,78 @@ object SampleReceipts {
         INTERAC DEBIT CARD                 19.42
     """.trimIndent()
 
+    /**
+     * T&T US (Bellevue, WA), Dec 2026: section headers, "FP" price prefix, the weight or
+     * count line sits under the name and carries the price, then a duplicate card slip after
+     * "=====". Member, card, reference and cashier values edited.
+     */
+    val TT_US = """
+        T&T Supermarket US
+        Bellevue Store
+        12620 SE 41ST PL BELLEVUE WA 98006
+        Ph: (425) 555-0100
+        12/08/26 2:50:22 PM                     Clerk
+        ***600012345                           $0.00
+        GROCERY
+        VITA CHRYSANTHEMUM TEA               FP $4.99 T
+        KONJAC LIANGPI SPICY FLAVOR          FP $2.39
+        VDH UPGRADED VERS INST RC NDL        FP $4.99
+        FOOD
+        RAISIN TRAY BUN                      FP $6.50
+        PLAIN TRAY BUN                       FP $5.50
+        MANGO COCONUT CREAM BUN              FP $2.50
+        CAKE WITH PORK FLUFF                 FP $4.00
+        PRODUCE
+        LOTUS ROOT
+        1.22 lb @ $1.98/lb                   FP $2.42
+        (SALE) SING GUA
+        0.40 lb @ $0.99/lb                   FP $0.40
+        GREEN ONION                          FP $0.59
+        LETTUCE STEM
+        1.47 lb @ $2.98/lb                   FP $4.38
+        PEATIPS
+        1.17 lb @ $4.98/lb                   FP $5.83
+        KING OYSTER MUSHROOM                 FP $3.99
+        EASY OPEN COCONUT
+        3 @ 3/$10.00                        FP $10.00
+        DELI
+        HD DARK CHOCOLATE ICECREAM BAR       FP $5.99
+        FIVE RAMS TARO ICE CREAM CONE        FP $9.99
+        FIVE RAMS CHOCOLATE IC CONE          FP $9.99
+        Points  80                             $0.00
+        ------------------------------------------------
+        SUB TOTAL                             $84.45
+        State Sales Tax                        $0.32
+        Local Sales Tax                        $0.19
+        ------------------------------------------------
+        TOTAL                                 $84.96
+        Visa                                  $84.96
+        Reference# 000000000000
+        Total points in this transaction: 80
+        Points balance            : 1000
+        Item count: 19
+        12/08/26 2:50:22 PM                     Clerk
+        Trans:000001             Terminal:000000000-000000
+        ================================================
+        Transaction Receipt
+        T&T Supermarket US
+        Bellevue Store
+        12620 SE 41ST PL BELLEVUE WA 98006
+        CLERK ID: 1
+        CREDIT CARD
+        SALE
+        VISA                    ************0000
+        ENTRY LEGEND/MODE: CHIP READ/CONTACT
+        DATE: 12/08/2026  TIME: 15:57:09
+        INVOICE: 000001
+        REFERENCE: 000000000000
+        AUTH CODE: 000000
+        AMOUNT                      USD$ 84.96
+        ==========
+        TOTAL                       USD$ 84.96
+        APPROVED - THANK YOU
+    """.trimIndent()
+
     val TRADER_JOES = """
         TRADER JOE'S
         Store 546  Cambridge MA

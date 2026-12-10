@@ -1,7 +1,7 @@
 // Caches the app shell so it opens with no connection. The app never fetches data from
 // anywhere; this only serves its own files. Bump VERSION whenever a file below changes, so
 // phones pick up the new copy on their next visit.
-const VERSION = 'fridge-v2';
+const VERSION = 'fridge-v3';
 const FILES = [
   './',
   './index.html',

@@ -16,7 +16,7 @@ test('detects each store', () => {
 
 test('drops totals taxes and payment lines', () => {
   const forbidden = ['total', 'tax', 'visa', 'gst', 'savings', 'interac', 'items'];
-  for (const text of [S.H_MART, S.TT, S.TRADER_JOES, S.WHOLE_FOODS, S.UNKNOWN_STORE]) {
+  for (const text of [S.H_MART, S.TT, S.TT_US, S.TRADER_JOES, S.WHOLE_FOODS, S.UNKNOWN_STORE]) {
     for (const name of names(parseReceipt(text))) {
       for (const word of forbidden) {
         assert.ok(!name.toLowerCase().includes(word), `parsed a noise line as an item: '${name}'`);
@@ -56,6 +56,37 @@ test('tt reads iso date and count multiplier', () => {
   const r = parseReceipt(S.TT);
   assert.equal(r.purchasedOn, '2026-04-15');
   assert.equal(r.lines.find((l) => l.name.includes('Dumpling')).quantity, 2);
+});
+
+test('tt us reads every item date and total', () => {
+  const r = parseReceipt(S.TT_US);
+  assert.equal(r.store, 'TT');
+  assert.equal(r.purchasedOn, '2026-12-08');
+  assert.equal(r.totalCents, 8496);
+  assert.equal(r.lines.length, 17);
+  assert.equal(r.lines.reduce((sum, l) => sum + l.priceCents, 0), 8445); // SUB TOTAL
+});
+
+test('tt us puts weight and multi buy lines on the item above them', () => {
+  const r = parseReceipt(S.TT_US);
+  const lotus = r.lines.find((l) => l.name === 'Lotus Root');
+  assert.ok(Math.abs(lotus.quantity - 1.22) < 0.001);
+  assert.equal(lotus.priceCents, 242);
+  const singGua = r.lines.find((l) => l.name === 'Sing Gua');
+  assert.equal(singGua.priceCents, 40);
+  const coconut = r.lines.find((l) => l.name === 'Easy Open Coconut');
+  assert.equal(coconut.quantity, 3);
+  assert.equal(coconut.priceCents, 1000);
+  assert.equal(r.lines.find((l) => l.name === 'Green Onion').quantity, 1);
+});
+
+test('tt us drops fp flags sale tags and the card slip', () => {
+  const r = parseReceipt(S.TT_US);
+  assert.ok(names(r).includes('Vita Chrysanthemum Tea'));
+  assert.ok(names(r).includes('Five Rams Chocolate Ice Cream Cone'));
+  for (const name of names(r)) {
+    assert.ok(!/\bFP\b|SALE|Amount|Usd|Points/i.test(name), `unexpected item: '${name}'`);
+  }
 });
 
 test('trader joes handles two digit year and quantity', () => {

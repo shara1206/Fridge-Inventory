@@ -44,11 +44,10 @@ class TtParser : LineBasedParser() {
      * Item codes at T&T can be 5–13 digits and sometimes trail the Chinese name. US receipts
      * also leave an "FP" flag before the price and may start a name with "(SALE)".
      */
-    override fun stripCodes(name: String): String =
-        super.stripCodes(name.replace(SALE_PREFIX, ""))
-            .replace(Regex("""\s+\d{5,}\s*"""), " ")
-            .replace(FP_FLAG, "")
-            .trim()
+    override fun stripCodes(name: String): String = super.stripCodes(name.replace(SALE_PREFIX, ""))
+        .replace(Regex("""\s+\d{5,}\s*"""), " ")
+        .replace(FP_FLAG, "")
+        .trim()
 
     /**
      * Stops at the card slip (it repeats the total as "AMOUNT USD$ ..."), and turns

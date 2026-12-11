@@ -1,7 +1,8 @@
-// Caches the app shell so it opens with no connection. The app never fetches data from
-// anywhere; this only serves its own files. Bump VERSION whenever a file below changes, so
+// Caches the app shell so it opens with no connection. The only network call the app makes
+// is the opt-in receipt photo reading (a POST, which passes straight through here); this
+// only serves the app's own files. Bump VERSION whenever a file below changes, so
 // phones pick up the new copy on their next visit.
-const VERSION = 'fridge-v3';
+const VERSION = 'fridge-v4';
 const FILES = [
   './',
   './index.html',
@@ -21,6 +22,7 @@ const FILES = [
   './js/repo.js',
   './js/shelf-life.js',
   './js/storage.js',
+  './js/vision.js',
 ];
 
 self.addEventListener('install', (event) => {

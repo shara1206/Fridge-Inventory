@@ -25,7 +25,9 @@ or should not have it, the change updates this table instead, with the reason.
 | Use part of an item (0.25 / 0.5 / 1), logged | ✅ | ✅ | |
 | Delete without logging (for mistakes) | ✅ | ✅ | |
 | **Receipts** | | | |
-| Photograph a receipt, on-device OCR | ✅ | ❌ | Web pages have no on-device OCR; web uses iOS Live Text copy and paste |
+| Photograph a receipt, on-device OCR | ✅ | ❌ | Web pages have no on-device OCR; web reads photos through the user's own API key (next row) |
+| Photograph a receipt, read by a cloud model with your own API key (Gemini, OpenAI or Claude) | ❌ | ✅ | Opt-in, off until a key is entered in Settings; key stays in the browser. Android already reads photos on the device with ML Kit and has no `INTERNET` permission by design |
+| Paste button and numbered steps on the receipt screen | ❌ | ✅ | Android scans with the camera directly, so it has no paste step |
 | Store parsers: H-Mart, T&T, Trader Joe's, Whole Foods, generic | ✅ | ✅ | Same code and fixtures |
 | Costco and PCC parsers | ⏳ | ⏳ | Waiting on real receipt text |
 | Review lines before adding (keep, rename, storage area) | ✅ | ✅ | |
@@ -44,4 +46,4 @@ or should not have it, the change updates this table instead, with the reason.
 | Printable zone labels (A4, ten cards a page) | ✅ | ✅ | Android writes a PDF; web prints, or saves as PDF from the print screen |
 | English and Chinese, with a per-app language choice | ✅ | ✅ | Android 13+: Settings › Apps › Fridge › Language; web: its own Settings |
 | Light and dark theme, Morandi palette | ✅ | ✅ | |
-| Works offline, no network access | ✅ | ✅ | |
+| Works offline, no network access | ✅ | ✅ | Web: except the opt-in receipt photo reading above |

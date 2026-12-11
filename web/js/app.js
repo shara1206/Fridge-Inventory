@@ -3,6 +3,7 @@ import { encode, decode } from './backup.js';
 import { parseReceipt } from './parsers.js';
 import { guess } from './shelf-life.js';
 import { ReceiptTextExport } from './receipt-text.js';
+import { PROVIDERS, transcribe } from './vision.js';
 import { CARDS_PER_PAGE, labelLine, labelSheet } from './labels.js';
 import {
   CATEGORIES, DUE_SOON_DAYS, STORAGE_AREAS, STORES, addDays, addMonths,
@@ -26,7 +27,7 @@ const ui = {
   category: null,
   store: null,
   historyFilter: 'ALL',
-  scan: null, // { text, receipt, lines: [{ line, name, keep, storageArea }] }
+  scan: null, // { text, busy, error, receipt, lines: [{ line, name, keep, storageArea }] }
   form: null, // the item being edited
   snack: null,
 };
@@ -71,6 +72,8 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   tag: '<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
   print: '<path d="M7 9V3.5h10V9M7 17H4.5V10h15v7H17M7 14h10v6.5H7z"/>',
+  camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  paste: '<path d="M9 4.5h6v2.5H9zM7.5 5.5H5.5v15h13v-15h-2M9 12h6M9 16h4"/>',
 };
 
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -343,22 +346,44 @@ async function saveForm() {
 
 function renderScan() {
   const s = ui.scan ?? { text: '' };
+  s.text ??= '';
   const header = `
     <header class="bar">
       ${iconButton('back', 'nav', t('back'), 'data-value="#/"')}
       <div class="bar-title"><h1>${esc(t('scan_title'))}</h1></div>
     </header>`;
   if (!s.receipt) {
+    const vision = prefs.vision ?? {};
+    const hasKey = Boolean(vision.apiKey);
+    const step = (n, title, body) => `
+      <li class="step"><span class="step-no">${n}</span>
+        <div class="step-body"><strong>${esc(title)}</strong>${body}</div></li>`;
+    const photo = hasKey
+      ? `<label class="btn primary wide${s.busy ? ' busy' : ''}">${icon('camera')}${esc(t(s.busy ? 'scan_reading' : 'scan_photo'))}
+          <input type="file" id="receipt-photo" accept="image/*" hidden ${s.busy ? 'disabled' : ''}></label>`
+      : `<p class="small muted">${esc(t('scan_photo_needs_key'))}
+          <button type="button" class="text-btn" data-action="nav" data-value="#/settings">${esc(t('scan_photo_setup'))}</button></p>`;
     return `${header}
       <main class="page form">
-        <p class="hint">${esc(t('scan_how'))}</p>
-        <label class="field"><span>${esc(t('scan_paste'))}</span>
-          <textarea id="receipt-text" rows="12" spellcheck="false"
-            autocapitalize="off">${esc(s.text)}</textarea></label>
+        <ol class="steps">
+          ${step(1, t('scan_step1'), `
+            <p class="small">${esc(t(hasKey ? 'scan_step1_photo' : 'scan_step1_text'))}</p>
+            <div class="row-buttons">${photo}</div>
+            <p class="small muted">${esc(t('scan_step1_or'))}</p>
+            <div class="row-buttons">
+              <button type="button" class="btn secondary" data-action="scan-paste" ${s.busy ? 'disabled' : ''}>
+                ${icon('paste')}${esc(t('scan_paste_btn'))}</button></div>`)}
+          ${step(2, t('scan_step2'), `
+            <textarea id="receipt-text" rows="8" spellcheck="false" autocapitalize="off"
+              aria-label="${esc(t('scan_paste'))}" placeholder="${esc(t('scan_text_placeholder'))}"
+              ${s.busy ? 'disabled' : ''}>${esc(s.text)}</textarea>`)}
+          ${step(3, t('scan_step3'), `<p class="small">${esc(t('scan_step3_body'))}</p>`)}
+        </ol>
+        ${s.error ? `<p class="banner warn">${esc(s.error)}</p>` : ''}
       </main>
       <nav class="actions">
         <button type="button" class="btn primary" data-action="scan-read"
-          ${s.text.trim() ? '' : 'disabled'}>${esc(t('scan_read'))}</button>
+          ${s.text.trim() && !s.busy ? '' : 'disabled'}>${esc(t('scan_read'))}</button>
       </nav>`;
   }
   const r = s.receipt;
@@ -544,6 +569,26 @@ function renderSettings() {
       </section>
 
       <section class="card">
+        <h2>${esc(t('vision_title'))}</h2>
+        <p class="small">${esc(t('vision_desc'))}</p>
+        <label class="field"><span>${esc(t('vision_provider'))}</span>
+          <select id="vision-provider">${Object.entries(PROVIDERS).map(([id, p]) =>
+    `<option value="${id}"${(prefs.vision?.provider ?? 'gemini') === id ? ' selected' : ''}>${esc(p.label)}</option>`)
+    .join('')}</select></label>
+        <label class="field"><span>${esc(t('vision_key'))}</span>
+          <input id="vision-key" type="password" autocomplete="off" spellcheck="false"
+            autocapitalize="off" value="${esc(prefs.vision?.apiKey ?? '')}"
+            placeholder="${esc(t('vision_key_placeholder'))}"></label>
+        <label class="field"><span>${esc(t('vision_model'))}</span>
+          <input id="vision-model" autocomplete="off" spellcheck="false" autocapitalize="off"
+            value="${esc(prefs.vision?.model ?? '')}"
+            placeholder="${esc(PROVIDERS[prefs.vision?.provider ?? 'gemini'].defaultModel)}"></label>
+        <p class="small muted">${esc(t('vision_key_where'))}</p>
+        ${prefs.vision?.apiKey ? `<div class="row-buttons">
+          <button type="button" class="btn danger" data-action="vision-clear">${esc(t('vision_clear'))}</button></div>` : ''}
+      </section>
+
+      <section class="card">
         <h2>${esc(t('receipt_text'))}</h2>
         <p class="small">${esc(t('receipt_text_desc'))}</p>
         <div class="row-buttons">
@@ -553,7 +598,7 @@ function renderSettings() {
       </section>
 
       <p class="small muted">${esc(persistent ? t('storage_persistent') : t('storage_best_effort'))}</p>
-      <p class="small muted">${esc(t('privacy'))}</p>
+      <p class="small muted">${esc(t(prefs.vision?.apiKey ? 'privacy_vision' : 'privacy'))}</p>
     </main>
     <dialog id="import-dialog">
       <form method="dialog">
@@ -619,6 +664,35 @@ async function importBackup(fileInput) {
     });
     showSnack(t('imported', decoded.items.length));
   }, { once: true });
+}
+
+/** Sends the photo to the chosen model, then straight on to the review list. */
+async function readPhoto(fileInput) {
+  const file = fileInput.files?.[0];
+  fileInput.value = '';
+  if (!file) return;
+  ui.scan = { text: ui.scan?.text ?? '', busy: true };
+  render();
+  try {
+    const text = await transcribe({ provider: 'gemini', ...prefs.vision }, file);
+    ui.scan = { text };
+    if (!text.trim()) {
+      ui.scan.error = t('scan_photo_no_text');
+      render();
+      return;
+    }
+    actions['scan-read']();
+  } catch (e) {
+    console.error(e);
+    const auth = e.status === 400 || e.status === 401 || e.status === 403;
+    ui.scan = {
+      text: ui.scan?.text ?? '',
+      error: auth ? t('scan_photo_key_error', e.message)
+        : e.status === 429 ? t('scan_photo_quota')
+          : t('scan_photo_failed', e.message),
+    };
+    render();
+  }
 }
 
 // ---- routing and events ------------------------------------------------------
@@ -732,6 +806,26 @@ const actions = {
     await commit((s) => repo.deleteItem(s, f.id));
     go('#/');
   },
+  'scan-paste': async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        showSnack(t('scan_paste_empty'));
+        return;
+      }
+      ui.scan = { text };
+      render();
+    } catch {
+      // iOS can refuse (or the user tapped "Don't allow"); long-press paste still works.
+      document.getElementById('receipt-text')?.focus();
+      showSnack(t('scan_paste_denied'));
+    }
+  },
+  'vision-clear': async () => {
+    prefs.vision = { provider: prefs.vision?.provider ?? 'gemini', apiKey: '', model: '' };
+    await savePrefs(prefs).catch(() => {});
+    render();
+  },
   'scan-read': () => {
     const text = ui.scan?.text ?? '';
     const receipt = parseReceipt(text);
@@ -785,6 +879,7 @@ document.addEventListener('input', (event) => {
     render();
   } else if (el.id === 'receipt-text') {
     ui.scan = { text: el.value };
+    document.querySelector('#app .banner.warn')?.remove();
     document.querySelector('[data-action="scan-read"]').disabled = !el.value.trim();
   } else if (el.dataset.field && ui.form) {
     ui.form[el.dataset.field] = el.value;
@@ -808,6 +903,17 @@ document.addEventListener('change', async (event) => {
     render();
   } else if (el.id === 'import-file') {
     importBackup(el);
+  } else if (el.id === 'receipt-photo') {
+    readPhoto(el);
+  } else if (el.id === 'vision-provider' || el.id === 'vision-key' || el.id === 'vision-model') {
+    prefs.vision = {
+      provider: document.getElementById('vision-provider').value,
+      apiKey: document.getElementById('vision-key').value.trim(),
+      model: document.getElementById('vision-model').value.trim(),
+    };
+    if (el.id === 'vision-provider') prefs.vision.model = '';
+    await savePrefs(prefs).catch(() => {});
+    render();
   } else if (el.dataset.scanArea != null) {
     ui.scan.lines[Number(el.dataset.scanArea)].storageArea = el.value;
   } else if (el.dataset.field && ui.form && el.tagName === 'SELECT') {

@@ -88,7 +88,9 @@ real one starts ML Kit, which cannot run under Robolectric.
 ## Conventions (see CONTRIBUTING.md)
 
 - **No network.** There is no `INTERNET` permission and it should stay that way. Anything
-  network-based must be opt-in, off by default, and discussed first.
+  network-based must be opt-in, off by default, and discussed first. The one exception so
+  far is web-only: receipt photo reading in `web/js/vision.js`, which runs only after the
+  user enters their own API key in Settings (kept in IndexedDB prefs, never committed).
 - **Enum names are database values.** `FoodCategory`, `StorageArea`, `Store` and
   `FinishReason` are persisted by constant name, in Room and in backups. Renaming or removing
   a constant is a schema change: bump the `AppDatabase` version, add a `Migration` to

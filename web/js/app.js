@@ -941,9 +941,31 @@ async function start() {
   setLanguage(prefs.lang);
   render();
   persistent = await requestPersistence();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') registerWorker();
+}
+
+/**
+ * The worker serves files cache first, so a new version installs in the background while
+ * the old one is on screen. Reload once when the new worker takes over, so an update shows
+ * up on the next open instead of the one after. Also check for updates whenever the app
+ * comes back to the foreground, since iOS rarely relaunches a Home Screen app from scratch.
+ */
+function registerWorker() {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // A first install also fires this; there is nothing stale to replace then.
+    if (!hadController || reloaded) return;
+    // Don't throw away a receipt or an item someone is in the middle of entering.
+    if (ui.scan || ui.form) return;
+    reloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
 }
 
 start();

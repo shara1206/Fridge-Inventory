@@ -16,6 +16,9 @@ export const STORES = {
   TT: 'T&T Supermarket',
   TRADER_JOES: "Trader Joe's",
   WHOLE_FOODS: 'Whole Foods',
+  COSTCO: 'Costco',
+  UWAJIMAYA: 'Uwajimaya',
+  ASIAN_FAMILY_MARKET: 'Asian Family Market',
   OTHER: 'Other',
 };
 

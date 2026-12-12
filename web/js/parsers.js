@@ -15,6 +15,16 @@ const COUNT_AT = /^\s*(\d{1,2})\s*(?:@|[xX])\s*[$]?\d/;
 const TOTAL_LINE = /\bTOTAL\b|\bBALANCE\s+DUE\b/;
 const DATE_SLASH = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/;
 const DATE_ISO = /\b\d{4}-\d{2}-\d{2}\b/;
+const MONTHS = [
+  'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST',
+  'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER',
+];
+// "Dec 11, 2026" / "December 11 2026"
+const DATE_MONTH_NAME = new RegExp(
+  `\\b(${MONTHS.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join('|')})` +
+    '\\.?\\s+(\\d{1,2}),?\\s+(\\d{4})\\b',
+  'i',
+);
 
 const COMMON_NOISE = [
   /\bSUB\s?TOTAL\b/, /\bTOTAL\b/, /\bTAX\b/,
@@ -239,10 +249,18 @@ function findDate(rawText) {
     const [y, m, d] = iso[0].split('-').map(Number);
     return isoOrNull(y, m, d);
   }
+  const named = DATE_MONTH_NAME.exec(rawText);
+  if (named) {
+    const prefix = named[1].slice(0, 3).toUpperCase();
+    const month = MONTHS.findIndex((m) => m.startsWith(prefix)) + 1;
+    return isoOrNull(Number(named[3]), month, Number(named[2]));
+  }
   return null;
 }
 
 // ---- stores ------------------------------------------------------------------
+
+const HMART_BRAND_PREFIX = /^[A-Za-z]{1,5}\)\s*/;
 
 const hmart = new LineBasedParser({
   store: 'HMART',
@@ -257,7 +275,15 @@ const hmart = new LineBasedParser({
     /\bCUSTOMER\s?COPY\b|\bMERCHANT\s?COPY\b/,
     /\bQTY\b\s*:?\s*\d+\s*$/,
     /\bFOOD\s?STAMP\b/,
+    // "Regular Price 4.49 , You saved 1.51" under a sale item, and the savings footer.
+    /\bREGULAR\s?PRICE\b|\bYOU\s?SAVED\b|\bGREAT\s?BUY\b/,
+    /\bBALANCE\b/,
   ],
+  // Names can start with a short brand or section code and a ")": "SR)TRADIONAL TOFU",
+  // "PROD)LARGE AVOCADO".
+  stripCodes(name) {
+    return LineBasedParser.prototype.stripCodes.call(this, name.replace(HMART_BRAND_PREFIX, ''));
+  },
   extraAbbreviations: {
     KIM: 'Kimchi', KMCHI: 'Kimchi', GOCHU: 'Gochujang',
     TFU: 'Tofu', SOYBN: 'Soybean', SESME: 'Sesame',
@@ -361,10 +387,144 @@ const wholeFoods = new LineBasedParser({
   },
 });
 
+const COSTCO_INSTANT_SAVINGS =
+  /^\d{6,}\s*\/\s*(\d{3,})\s+(\d{1,3}(?:,\d{3})*\.\d{2})-\s*[A-Za-z]?$/;
+const COSTCO_TAX_FLAG = /^E\s+/;
+const COSTCO_ITEM_NUMBER = /^\d{3,}\s+/;
+
+const costco = new LineBasedParser({
+  store: 'COSTCO',
+  matches: (text) => text.toUpperCase().includes('COSTCO'),
+  extraNoise: [
+    /\bAMOUNT\b/,
+    /\bSEQ\s?#|\bOP\s?#|\bAPP\s?#/,
+  ],
+  extraAbbreviations: {
+    CHCK: 'Chicken', TAKEAWY: 'Takeaway',
+  },
+  // "E" marks a tax-exempt line, then the item number: "E 1450796 BARE CHCK CH".
+  stripCodes(name) {
+    return LineBasedParser.prototype.stripCodes.call(
+      this, name.replace(COSTCO_TAX_FLAG, '').replace(COSTCO_ITEM_NUMBER, ''),
+    );
+  },
+  // An instant saving is its own line after the item, "0000394310 / 1895187  3.00-A",
+  // naming the item number it applies to. Take it off that item's price so the list shows
+  // what was paid, and drop the line.
+  preprocess(lines) {
+    const out = [];
+    for (const line of lines) {
+      const saving = COSTCO_INSTANT_SAVINGS.exec(line);
+      if (!saving) {
+        out.push(line);
+        continue;
+      }
+      const itemNumber = saving[1];
+      let index = -1;
+      for (let i = out.length - 1; i >= 0; i--) {
+        const code = out[i].replace(COSTCO_TAX_FLAG, '').split(/\s+/)[0];
+        if (code === itemNumber) { index = i; break; }
+      }
+      if (index < 0) continue;
+      const price = trailingPriceCents(out[index]);
+      if (price === null) continue;
+      const paid = Math.max(0, price - toCents(saving[2]));
+      out[index] = `${out[index].replace(TRAILING_PRICE, '').trimEnd()}  ${formatCents(paid)}`;
+    }
+    return out;
+  },
+});
+
+const UWAJIMAYA_UPC_PRICE = /^\d{8,14}\s+([$]?\d{1,3}(?:,\d{3})*\.\d{2}\s*[A-Za-z]{0,2})$/;
+
+const uwajimaya = new LineBasedParser({
+  store: 'UWAJIMAYA',
+  matches: (text) => text.toUpperCase().includes('UWAJIMAYA'),
+  extraNoise: [
+    /\bDUE\b/,
+    /\bUSD\b/,
+  ],
+  // The price is printed between the name and the UPC line under it, so OCR can put it on
+  // the UPC's row: `ONIGIRI, TUNA MAYO` / `20905200000  2.49 TF`. Move it up to the name.
+  preprocess(lines) {
+    const out = [];
+    for (const line of lines) {
+      const upc = UWAJIMAYA_UPC_PRICE.exec(line);
+      const previous = out[out.length - 1];
+      if (upc && previous !== undefined && trailingPriceCents(previous) === null) {
+        out[out.length - 1] = `${previous}  ${upc[1]}`;
+      } else {
+        out.push(line);
+      }
+    }
+    return out;
+  },
+});
+
+const AFM_QTY_ITEM = /^(\d{1,3})\s+(.*?\S)\s+(?:T\s+)?[$]?(\d{1,3}(?:,\d{3})*\.\d{2})$/;
+const AFM_WRAPPED_NAME = /^[A-Za-z][A-Za-z &'/-]*$/;
+
+/**
+ * Asian Family Market (百家): the quantity comes first ("2  COOKED BEEF MEATBALLS $13.18"), a
+ * "T" tax flag can sit before the price, items sit under category headings ("FROZEN FOOD"),
+ * and a sale item is followed by "$6.59 each", "Regular Price $3.99" and
+ * "Promotional Price ($1.00 Off) $2.99" lines. Long names wrap onto a line with no price.
+ */
+const asianFamilyMarket = new LineBasedParser({
+  store: 'ASIAN_FAMILY_MARKET',
+  matches: (text) => {
+    const u = text.toUpperCase();
+    return u.includes('ASIANFAMILYMKT') || u.includes('ASIAN FAMILY MARKET') ||
+      (u.includes('ASIAN') && u.includes('FAMILY MARKET'));
+  },
+  extraNoise: [
+    /\bREGULAR\s?PRICE\b|\bPROMOTIONAL\s?PRICE\b|\bPROMOTIONS?\b/,
+    /\bEACH\s*$/,
+    /\bLANE\s+\d/,
+  ],
+  extraAbbreviations: { FLV: 'Flavor' },
+  // `2  COOKED BEEF MEATBALLS  $13.18` becomes that name and price followed by `2 @ 6.59`,
+  // the "item, then its count" shape the base parser reads; the "T" flag goes, and a
+  // wrapped name (`... LONGJING GREEN TEA` / `FLAVOR`) joins its item again.
+  preprocess(lines) {
+    const out = [];
+    let lastItem = -1; // index in out of the item on the line just before this one
+    lines.forEach((line, i) => {
+      const item = AFM_QTY_ITEM.exec(line);
+      if (item) {
+        const quantity = Number(item[1]);
+        out.push(`${item[2]}  ${item[3]}`);
+        lastItem = out.length - 1;
+        const cents = toCents(item[3]);
+        if (quantity > 1 && cents !== null) {
+          out.push(`${quantity} @ ${formatCents(Math.floor(cents / quantity))}`);
+        }
+        return;
+      }
+      const nextIsItem = i + 1 < lines.length && AFM_QTY_ITEM.test(lines[i + 1]);
+      if (lastItem >= 0 && AFM_WRAPPED_NAME.test(line) && !this.isNoise(line) && !nextIsItem) {
+        // A heading is always followed by an item; a wrapped name is not.
+        const wrapped = out[lastItem];
+        const price = TRAILING_PRICE.exec(wrapped)[0].trim();
+        out[lastItem] = `${wrapped.replace(TRAILING_PRICE, '').trimEnd()} ${line}  ${price}`;
+      } else {
+        out.push(line);
+      }
+      lastItem = -1;
+    });
+    return out;
+  },
+});
+
+function formatCents(cents) {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+}
+
 const generic = new LineBasedParser({ store: 'OTHER', matches: () => true });
 
 /** Order matters: the generic parser matches everything, so it stays last. */
-export const PARSERS = [hmart, tt, traderJoes, wholeFoods, generic];
+export const PARSERS = [hmart, tt, traderJoes, wholeFoods, costco, uwajimaya, asianFamilyMarket,
+  generic];
 
 export function parseReceipt(rawText) {
   const parser = PARSERS.find((p) => p.matches(rawText)) ?? generic;

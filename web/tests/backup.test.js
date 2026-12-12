@@ -24,7 +24,7 @@ test('round-trips through its own format', () => {
 test('unknown enum values decay instead of failing', () => {
   const text = JSON.stringify({
     format: 'fridge-inventory', version: 2,
-    items: [{ name: 'Thing', category: 'NOPE', storageArea: 'garage', store: 'COSTCO',
+    items: [{ name: 'Thing', category: 'NOPE', storageArea: 'garage', store: 'SAFEWAY',
       quantity: -3, purchasedOn: 'yesterday' }],
   });
   const [it] = decode(text).items;

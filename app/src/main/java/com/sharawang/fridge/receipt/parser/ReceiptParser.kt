@@ -152,6 +152,13 @@ abstract class LineBasedParser : ReceiptParser {
             return runCatching { LocalDate.parse(m.value, DateTimeFormatter.ISO_LOCAL_DATE) }
                 .getOrNull()
         }
+        DATE_MONTH_NAME.find(rawText)?.let { m ->
+            val prefix = m.groupValues[1].take(3).uppercase()
+            val month = MONTHS.indexOfFirst { it.startsWith(prefix) } + 1
+            return runCatching {
+                LocalDate.of(m.groupValues[3].toInt(), month, m.groupValues[2].toInt())
+            }.getOrNull()
+        }
         return null
     }
 
@@ -167,6 +174,18 @@ abstract class LineBasedParser : ReceiptParser {
         val TOTAL_LINE = Regex("""\bTOTAL\b|\bBALANCE\s+DUE\b""")
         val DATE_SLASH = Regex("""\b(\d{1,2})/(\d{1,2})/(\d{2,4})\b""")
         val DATE_ISO = Regex("""\b\d{4}-\d{2}-\d{2}\b""")
+
+        private val MONTHS = listOf(
+            "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
+            "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+        )
+
+        // "Dec 11, 2026" / "December 11 2026"
+        val DATE_MONTH_NAME = Regex(
+            """\b(""" + MONTHS.joinToString("|") { "${it.take(3)}(?:${it.drop(3)})?" } +
+                """)\.?\s+(\d{1,2}),?\s+(\d{4})\b""",
+            RegexOption.IGNORE_CASE
+        )
 
         val COMMON_NOISE: List<Regex> = listOf(
             Regex("""\bSUB\s?TOTAL\b"""), Regex("""\bTOTAL\b"""), Regex("""\bTAX\b"""),

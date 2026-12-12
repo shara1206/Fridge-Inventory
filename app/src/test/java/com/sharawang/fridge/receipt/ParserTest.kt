@@ -22,6 +22,12 @@ class ParserTest {
         assertEquals(Store.TT, parse(SampleReceipts.TT).store)
         assertEquals(Store.TRADER_JOES, parse(SampleReceipts.TRADER_JOES).store)
         assertEquals(Store.WHOLE_FOODS, parse(SampleReceipts.WHOLE_FOODS).store)
+        assertEquals(Store.COSTCO, parse(SampleReceipts.COSTCO).store)
+        assertEquals(Store.UWAJIMAYA, parse(SampleReceipts.UWAJIMAYA).store)
+        assertEquals(
+            Store.ASIAN_FAMILY_MARKET,
+            parse(SampleReceipts.ASIAN_FAMILY_MARKET).store
+        )
         assertEquals(Store.OTHER, parse(SampleReceipts.UNKNOWN_STORE).store)
     }
 
@@ -35,7 +41,11 @@ class ParserTest {
             SampleReceipts.TT_US,
             SampleReceipts.TRADER_JOES,
             SampleReceipts.WHOLE_FOODS,
-            SampleReceipts.UNKNOWN_STORE
+            SampleReceipts.UNKNOWN_STORE,
+            SampleReceipts.H_MART_BELLEVUE,
+            SampleReceipts.COSTCO,
+            SampleReceipts.UWAJIMAYA,
+            SampleReceipts.ASIAN_FAMILY_MARKET
         ).map { parse(it) }
 
         val forbidden = listOf("total", "tax", "visa", "gst", "savings", "interac", "items")
@@ -152,6 +162,116 @@ class ParserTest {
         assertTrue(names(receipt).none { it.contains("Prime") })
         val chicken = receipt.lines.first { it.name.contains("Chicken") }
         assertEquals(1.42, chicken.quantity, 0.001)
+    }
+
+    @Test
+    fun `hmart skips regular price and savings lines and brand prefixes`() {
+        val receipt = parse(SampleReceipts.H_MART_BELLEVUE)
+        assertEquals(Store.HMART, receipt.store)
+        assertEquals(LocalDate.of(2026, 10, 27), receipt.purchasedOn)
+        assertEquals(14, receipt.lines.size)
+        val noise = Regex("Regular|Saved|Balance|Great Buy", RegexOption.IGNORE_CASE)
+        assertTrue(names(receipt).none { noise.containsMatchIn(it) })
+        assertTrue(names(receipt).contains("Large Avocado"))
+        assertTrue(names(receipt).contains("Coconut Tofu D"))
+        assertEquals(8303, receipt.lines.sumOf { it.priceCents ?: 0 })
+    }
+
+    // ---- Costco ------------------------------------------------------------
+
+    @Test
+    fun `costco takes instant savings off the item they name`() {
+        val receipt = parse(SampleReceipts.COSTCO)
+        assertEquals(LocalDate.of(2026, 10, 20), receipt.purchasedOn)
+        assertEquals(8, receipt.lines.size)
+        fun price(start: String) = receipt.lines.first { it.name.startsWith(start) }.priceCents
+        assertEquals(899, price("Glad"))
+        assertEquals(1599, price("Oadwmn"))
+        assertEquals(1399, price("Cascshnboost"))
+        assertEquals(2399, price("SR Vitamin"))
+        assertTrue(names(receipt).contains("Persimmons"))
+        assertTrue(names(receipt).contains("Haagen Dazs"))
+        // What was paid adds up to the printed subtotal.
+        assertEquals(12192, receipt.lines.sumOf { it.priceCents ?: 0 })
+        assertEquals(13013, receipt.totalCents)
+    }
+
+    // ---- Uwajimaya ---------------------------------------------------------
+
+    @Test
+    fun `uwajimaya drops the amount due and item codes`() {
+        val receipt = parse(SampleReceipts.UWAJIMAYA)
+        assertEquals(LocalDate.of(2026, 10, 27), receipt.purchasedOn)
+        assertEquals(
+            listOf(
+                "Onigiri, Tuna Mayo",
+                "Nobo Sake Onigiri",
+                "House Gelatin Cookng",
+                "Ina Orange Jelly Mix"
+            ),
+            names(receipt)
+        )
+        assertEquals(1672, receipt.totalCents)
+    }
+
+    @Test
+    fun `uwajimaya reads a price that OCR put on the UPC row`() {
+        val shifted = SampleReceipts.UWAJIMAYA
+            .replace(
+                "ONIGIRI, TUNA MAYO  2.49 TF\n20905200000",
+                "ONIGIRI, TUNA MAYO\n20905200000  2.49 TF"
+            )
+            .replace(
+                "INA ORANGE JELLY MIX  6.69 F\n490113888313",
+                "INA ORANGE JELLY MIX\n490113888313  6.69 F"
+            )
+        assertTrue(shifted != SampleReceipts.UWAJIMAYA)
+        val receipt = parse(shifted)
+        assertEquals(4, receipt.lines.size)
+        assertEquals("Onigiri, Tuna Mayo", receipt.lines[0].name)
+        assertEquals(249, receipt.lines[0].priceCents)
+        assertEquals(669, receipt.lines[3].priceCents)
+    }
+
+    // ---- Asian Family Market ---------------------------------------------
+
+    @Test
+    fun `asian family market skips promo lines and reads leading quantities`() {
+        val receipt = parse(SampleReceipts.ASIAN_FAMILY_MARKET)
+        assertEquals(LocalDate.of(2026, 12, 11), receipt.purchasedOn)
+        assertEquals(
+            listOf(
+                "Rice Crackers Five Spice Flavor",
+                "Rice Crackers Spicy Flavor",
+                "Longjing Green Tea Cake",
+                "Mung Bean Cake Longjing Green Tea Flavor",
+                "Dessert Tofu",
+                "Cooked Beef Meatballs",
+                "Instant Soft Tofu Powder",
+                "Instant Rice Noodles",
+                "Pear 21th Century 4ct Pack",
+                "Spicy Soybean Snack",
+                "Original Flavor Juicy Stinky Tofu",
+                "Konjac Snack Sesame Paste Flavor",
+                "Jasmine Honey Tea",
+                "Tangerine Peel & Plum"
+            ),
+            names(receipt)
+        )
+        fun line(start: String) = receipt.lines.first { it.name.startsWith(start) }
+        assertEquals(2.0, line("Cooked Beef").quantity, 0.0)
+        assertEquals(1318, line("Cooked Beef").priceCents)
+        assertEquals(13.0, line("Instant Rice").quantity, 0.0)
+        assertEquals(3887, line("Instant Rice").priceCents)
+        assertEquals(1399, line("Jasmine").priceCents)
+        // Promotional prices were paid: regular $171.35 less $41.62 savings.
+        assertEquals(12973, receipt.lines.sumOf { it.priceCents ?: 0 })
+    }
+
+    @Test
+    fun `reads a date written with the month name`() {
+        val receipt = parse("CORNER GROCERY\nDecember 3 2026\nBANANAS  1.18")
+        assertEquals(LocalDate.of(2026, 12, 3), receipt.purchasedOn)
     }
 
     // ---- fallback ----------------------------------------------------------

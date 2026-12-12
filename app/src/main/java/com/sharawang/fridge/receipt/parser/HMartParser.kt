@@ -29,8 +29,7 @@ class HMartParser : LineBasedParser() {
 
     // Names can start with a short brand or section code and a ")": "SR)TRADIONAL TOFU",
     // "PROD)LARGE AVOCADO".
-    override fun stripCodes(name: String): String =
-        super.stripCodes(name.replace(BRAND_PREFIX, ""))
+    override fun stripCodes(name: String): String = super.stripCodes(name.replace(BRAND_PREFIX, ""))
 
     override val extraAbbreviations = mapOf(
         "KIM" to "Kimchi", "KMCHI" to "Kimchi", "GOCHU" to "Gochujang",

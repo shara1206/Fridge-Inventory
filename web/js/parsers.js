@@ -463,6 +463,30 @@ const uwajimaya = new LineBasedParser({
 
 const AFM_QTY_ITEM = /^(\d{1,3})\s+(.*?\S)\s+(?:T\s+)?[$]?(\d{1,3}(?:,\d{3})*\.\d{2})$/;
 const AFM_WRAPPED_NAME = /^[A-Za-z][A-Za-z &'/-]*$/;
+const AFM_BARE_QTY = /^\d{1,3}$/;
+const AFM_BARE_PRICE = /^(?:T\s+)?[$]?\d{1,3}(?:,\d{3})*\.\d{2}$/;
+const AFM_UNPRICED_ITEM = /^\d{1,3}\s+[A-Za-z][^$]*[A-Za-z]$/;
+
+/**
+ * The name is always the first line to the right of the quantity. OCR can read the quantity
+ * or the price column as a line of its own: `1` / `DESSERT TOFU  $1.79`, or
+ * `1  DESSERT TOFU` / `$1.79`. Put those back on one line.
+ */
+function afmJoinColumns(lines) {
+  const out = [];
+  for (const line of lines) {
+    const previous = out[out.length - 1];
+    if (previous !== undefined && AFM_BARE_QTY.test(previous) && /^[A-Za-z]/.test(line)) {
+      out[out.length - 1] = `${previous}  ${line}`;
+    } else if (previous !== undefined && AFM_BARE_PRICE.test(line) &&
+      AFM_UNPRICED_ITEM.test(previous)) {
+      out[out.length - 1] = `${previous}  ${line}`;
+    } else {
+      out.push(line);
+    }
+  }
+  return out;
+}
 
 /**
  * Asian Family Market (百家): the quantity comes first ("2  COOKED BEEF MEATBALLS $13.18"), a
@@ -486,7 +510,8 @@ const asianFamilyMarket = new LineBasedParser({
   // `2  COOKED BEEF MEATBALLS  $13.18` becomes that name and price followed by `2 @ 6.59`,
   // the "item, then its count" shape the base parser reads; the "T" flag goes, and a
   // wrapped name (`... LONGJING GREEN TEA` / `FLAVOR`) joins its item again.
-  preprocess(lines) {
+  preprocess(rawLines) {
+    const lines = afmJoinColumns(rawLines);
     const out = [];
     let lastItem = -1; // index in out of the item on the line just before this one
     lines.forEach((line, i) => {

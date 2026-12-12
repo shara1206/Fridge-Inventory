@@ -143,4 +143,157 @@ object SampleReceipts {
         BANANAS                            1.18
         TOTAL                              4.67
     """.trimIndent()
+
+    // Real receipts from Bellevue / Kirkland, read from photos (Dec 2026). Card, member,
+    // approval and reference numbers edited.
+
+    val H_MART_BELLEVUE = """
+        H MART
+        100 108th Ave NE 108 & Main
+        Bellevue, WA. 98004
+        TEL (425) 990-8000
+        Your Cashier was Cashier7
+        BEEF SHORT RIB FOR  18.31 F
+        BEEF SHORT RIB FOR  18.17 F
+        TS SOYBEAN PUDDING  4.99 F
+        CC SUNFLOWER SEED  2.98 F
+        Regular Price 4.49 , You saved 1.51
+        CC SUNFLOWER SEED  2.98 F
+        Regular Price 4.49 , You saved 1.51
+        SR)TRADIONAL TOFU  1.79 F
+        SR) COCONUT TOFU D  1.79 F
+        RFC FZ BEEF TENDON  7.99 F
+        GW.FZ BEEF MEAT BA  7.99 F
+        SR) MAN EGG TUBE 8  3.29 F
+        SR) MAN EGG TUBE 8  3.29 F
+        BCD) SOON TOFU SOU  3.49 F
+        CC SUNFLOWER SEED  2.98 F
+        Regular Price 4.49 , You saved 1.51
+        PROD)LARGE AVOCADO  2.99 F
+        TAX  0.00
+        **** BALANCE  83.03
+        Visa Credit - H
+        ACCOUNT NUMBER: ************1234
+        APPROVAL CODE: 000000
+        SEQUENCE NUMBER: 1802
+        TOTAL AMOUNT: $83.03
+        RESPONSE CODE: APPROVED
+        10/27/26 07:10pm 107 1
+        Visa  83.03
+        CHANGE  0.00
+        TOTAL NUMBER OF ITEMS SOLD =  14
+        By Shopping at HMART you saved:
+        on 3 Great Buy Items, 4.53
+        And overall, you SAVED 4.53 Today!!
+        THANK YOU FOR SHOPPING AT HMART
+        10/27/26 07:10pm 502 1 304 107
+        RETURN POLICY
+        Returns must be made within 7 days of
+        the original purchase date on the
+        receipt. Meat, fish, produce and dairy
+        products must be returned within
+        2 hours. Products must be in original
+        condition for return. Original receipt
+        is required for all returns.
+        00000000000000000000000
+        ** Thank You and please come again **
+    """.trimIndent()
+
+    val UWAJIMAYA = """
+        UWAJIMAYA
+        UWAJIMAYA BELLEVUE
+        699 120th AVE NE
+        BELLEVUE, WA 98005
+        Phone: (425)747-9012
+        WWW.UWAJIMAYA.COM
+        OPEN DAILY: 9:00 AM - 9:00 PM
+        NOW HIRING
+        WWW.UWAJIMAYA.COM/CAREERS
+        DELI
+        ONIGIRI, TUNA MAYO  2.49 TF
+        20905200000
+        DELI COLD CASE
+        NOBO SAKE ONIGIRI  3.49 F
+        451151750418
+        GROCERY
+        HOUSE GELATIN COOKNG  3.79 F
+        490240233306
+        INA ORANGE JELLY MIX  6.69 F
+        490113888313
+        SUBTOTAL  4  16.46
+        SALES TAX  .26
+        TOTAL  16.72
+        DUE  16.72
+        *VISA*  16.72
+        EPS Response Desc APPROVED
+        10/27/2026  13:42:09
+        CHASE VISA  Entry Method:Cntctless
+        CARD #:  XXXXXXXXXXXX1234
+        PURCHASE  - APPROVED
+        AUTH CODE:000000
+        Mode:  Issuer
+        AID:  A0000000031010
+        TVR:  0000000000
+        IAD:  06021203A00000
+        TSI:  0000  ARC:  00
+        TC:  0000000000000000
+        MID: 000000  TID: 001  RRN: 000000
+        Total:  USD$ 16.72
+        CHANGE DUE  .00
+        CREDIT/EXCHANGE WITHIN 7 DAYS OF
+        PURCHASE FOR FOOD ITEMS, 30 DAYS FOR
+        NONFOOD ITEMS WHICH ARE UNUSED AND
+        ACCOMPANIED WITH RECEIPT.
+        NO RETURNS FOR SPECIFIED ITEMS.
+        ALL ALCOHOL SALES ARE FINAL.
+        SEE STORE FOR MORE DETAILS.
+        THANK YOU
+        FOR SHOPPING!
+        RESTROOM CODE: 0000
+        10/27/2026  61 201  1:42 PM
+        61-000000
+    """.trimIndent()
+
+    val COSTCO = """
+        COSTCO
+        WHOLESALE
+        Kirkland #08
+        8629 120th Avenue NE
+        Kirkland, WA 98033
+        SELF-CHECKOUT
+        FB Member 111111111111
+        1895187 GLAD TAKEAWY  11.99 A
+        0000394310 / 1895187  3.00-A
+        E  112218 HAAGEN DAZS  12.99
+        1274752 OADWMN50+300  19.99 A
+        0000393454 / 1274752  4.00-A
+        1274751 OADMNS50+300  19.99 A
+        0000393455 / 1274751  4.00-A
+        1957823 SR VITAMIN B  23.99 A
+        2848101 CASCSHNBOOST  17.99 A
+        0000395341 / 2848101  4.00-A
+        E  1450796 BARE CHCK CH  17.99
+        E  8595 PERSIMMONS  11.99
+        SUBTOTAL  121.92
+        TAX  8.21
+        **** TOTAL  130.13
+        XXXXXXXXXXXX1234  H
+        AID: A0000000031010
+        Seq# 000000  App#: 000000
+        Visa  Resp: APPROVED
+        APPROVED - Purchase
+        AMOUNT: $130.13
+        Visa  130.13
+        CHANGE  0.00
+        A 10.400% TAX  8.21
+        TOTAL TAX  8.21
+        TOTAL NUMBER OF ITEMS SOLD =  8
+        INSTANT SAVINGS  $ 15.00
+        10/20/2026 14:33 8 201 129 701
+        21000820101292610000000
+        OP#: 701 Name: SCO
+        Thank You! Please Come Again
+        Items Sold: 8
+        FB 10/20/2026 14:33
+    """.trimIndent()
 }

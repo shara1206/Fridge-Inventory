@@ -28,8 +28,8 @@ or should not have it, the change updates this table instead, with the reason.
 | Photograph a receipt, on-device OCR | ✅ | ❌ | Web pages have no on-device OCR; web reads photos through the user's own API key (next row) |
 | Photograph a receipt, read by a cloud model with your own API key (Gemini, OpenAI or Claude) | ❌ | ✅ | Opt-in, off until a key is entered in Settings; key stays in the browser. Android already reads photos on the device with ML Kit and has no `INTERNET` permission by design |
 | Paste button and numbered steps on the receipt screen | ❌ | ✅ | Android scans with the camera directly, so it has no paste step |
-| Store parsers: H-Mart, T&T, Trader Joe's, Whole Foods, generic | ✅ | ✅ | Same code and fixtures |
-| Costco and PCC parsers | ⏳ | ⏳ | Waiting on real receipt text |
+| Store parsers: H-Mart, T&T, Trader Joe's, Whole Foods, Costco, Uwajimaya, generic | ✅ | ✅ | Same code and fixtures; Costco instant savings come off the item's price |
+| PCC parser | ⏳ | ⏳ | Waiting on real receipt text |
 | Review lines before adding (keep, rename, storage area) | ✅ | ✅ | |
 | Share or export the receipt's OCR text | ✅ | ✅ | Same text format |
 | **History** | | | |

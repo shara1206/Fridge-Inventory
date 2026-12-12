@@ -19,6 +19,8 @@ export const PROMPT = [
   'the way the receipt lays them out. Keep weight lines such as "1.22 lb @ $3.99/lb" and',
   'quantity lines such as "2 @ 3.25" as their own lines. Keep the store name, date,',
   'SUBTOTAL, TAX and TOTAL lines. Keep Chinese text as Chinese.',
+  'Thermal receipts often print a faint first digit: if the item prices do not add up to',
+  'the SUBTOTAL, look again for a missing leading digit before answering.',
   'Do not translate, correct, summarize or add anything. Output only the receipt text,',
   'with no Markdown and no code fences.',
 ].join(' ');

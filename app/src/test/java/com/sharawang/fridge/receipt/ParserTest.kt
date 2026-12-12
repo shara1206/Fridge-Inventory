@@ -269,6 +269,22 @@ class ParserTest {
     }
 
     @Test
+    fun `asian family market rejoins a quantity or price OCR split off the name`() {
+        val split = SampleReceipts.ASIAN_FAMILY_MARKET
+            .replace("1  DESSERT TOFU  $1.79", "1\nDESSERT TOFU  $1.79")
+            .replace("13 INSTANT RICE NOODLES  $38.87", "13 INSTANT RICE NOODLES\n$38.87")
+            .replace("1  JASMINE HONEY TEA  T $13.99", "1\nJASMINE HONEY TEA\nT $13.99")
+        assertTrue(split != SampleReceipts.ASIAN_FAMILY_MARKET)
+        val receipt = parse(split)
+        assertEquals(names(parse(SampleReceipts.ASIAN_FAMILY_MARKET)), names(receipt))
+        fun line(start: String) = receipt.lines.first { it.name.startsWith(start) }
+        assertEquals(179, line("Dessert Tofu").priceCents)
+        assertEquals(13.0, line("Instant Rice").quantity, 0.0)
+        assertEquals(3887, line("Instant Rice").priceCents)
+        assertEquals(1399, line("Jasmine").priceCents)
+    }
+
+    @Test
     fun `reads a date written with the month name`() {
         val receipt = parse("CORNER GROCERY\nDecember 3 2026\nBANANAS  1.18")
         assertEquals(LocalDate.of(2026, 12, 3), receipt.purchasedOn)

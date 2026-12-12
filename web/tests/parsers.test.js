@@ -13,13 +13,14 @@ test('detects each store', () => {
   assert.equal(parseReceipt(S.WHOLE_FOODS).store, 'WHOLE_FOODS');
   assert.equal(parseReceipt(S.COSTCO).store, 'COSTCO');
   assert.equal(parseReceipt(S.UWAJIMAYA).store, 'UWAJIMAYA');
+  assert.equal(parseReceipt(S.ASIAN_FAMILY_MARKET).store, 'ASIAN_FAMILY_MARKET');
   assert.equal(parseReceipt(S.UNKNOWN_STORE).store, 'OTHER');
 });
 
 test('drops totals taxes and payment lines', () => {
   const forbidden = ['total', 'tax', 'visa', 'gst', 'savings', 'interac', 'items'];
   for (const text of [S.H_MART, S.TT, S.TT_US, S.TRADER_JOES, S.WHOLE_FOODS, S.UNKNOWN_STORE,
-    S.H_MART_BELLEVUE, S.COSTCO, S.UWAJIMAYA]) {
+    S.H_MART_BELLEVUE, S.COSTCO, S.UWAJIMAYA, S.ASIAN_FAMILY_MARKET]) {
     for (const name of names(parseReceipt(text))) {
       for (const word of forbidden) {
         assert.ok(!name.toLowerCase().includes(word), `parsed a noise line as an item: '${name}'`);
@@ -169,4 +170,38 @@ test('uwajimaya reads a price that OCR put on the UPC row', () => {
   assert.equal(r.lines[0].name, 'Onigiri, Tuna Mayo');
   assert.equal(r.lines[0].priceCents, 249);
   assert.equal(r.lines[3].priceCents, 669);
+});
+
+test('asian family market skips promo lines and reads leading quantities', () => {
+  const r = parseReceipt(S.ASIAN_FAMILY_MARKET);
+  assert.equal(r.purchasedOn, '2026-12-11');
+  assert.deepEqual(names(r), [
+    'Rice Crackers Five Spice Flavor',
+    'Rice Crackers Spicy Flavor',
+    'Longjing Green Tea Cake',
+    'Mung Bean Cake Longjing Green Tea Flavor',
+    'Dessert Tofu',
+    'Cooked Beef Meatballs',
+    'Instant Soft Tofu Powder',
+    'Instant Rice Noodles',
+    'Pear 21th Century 4ct Pack',
+    'Spicy Soybean Snack',
+    'Original Flavor Juicy Stinky Tofu',
+    'Konjac Snack Sesame Paste Flavor',
+    'Jasmine Honey Tea',
+    'Tangerine Peel & Plum',
+  ]);
+  const line = (start) => r.lines.find((l) => l.name.startsWith(start));
+  assert.equal(line('Cooked Beef').quantity, 2);
+  assert.equal(line('Cooked Beef').priceCents, 1318);
+  assert.equal(line('Instant Rice').quantity, 13);
+  assert.equal(line('Instant Rice').priceCents, 3887);
+  assert.equal(line('Jasmine').priceCents, 1399);
+  // Promotional prices were paid: regular $171.35 less $41.62 savings.
+  assert.equal(r.lines.reduce((sum, l) => sum + l.priceCents, 0), 12973);
+});
+
+test('reads a date written with the month name', () => {
+  const r = parseReceipt('CORNER GROCERY\nDecember 3 2026\nBANANAS  1.18');
+  assert.equal(r.purchasedOn, '2026-12-03');
 });

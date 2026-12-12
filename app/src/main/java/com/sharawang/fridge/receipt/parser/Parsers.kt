@@ -15,6 +15,7 @@ object Parsers {
         WholeFoodsParser(),
         CostcoParser(),
         UwajimayaParser(),
+        AsianFamilyMarketParser(),
         GenericParser()
     )
 

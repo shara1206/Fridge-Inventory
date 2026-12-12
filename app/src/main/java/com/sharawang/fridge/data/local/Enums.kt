@@ -54,5 +54,6 @@ enum class Store(val label: String) {
     WHOLE_FOODS("Whole Foods"),
     COSTCO("Costco"),
     UWAJIMAYA("Uwajimaya"),
+    ASIAN_FAMILY_MARKET("Asian Family Market"),
     OTHER("Other")
 }

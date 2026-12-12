@@ -296,4 +296,60 @@ object SampleReceipts {
         Items Sold: 8
         FB 10/20/2026 14:33
     """.trimIndent()
+
+    // Asian Family Market Bellevue, Dec 2026: quantity first, promo lines under sale items,
+    // category headings, a wrapped name and a "T" flag before the price.
+    val ASIAN_FAMILY_MARKET = """
+        ASIAN 百家
+        FAMILY MARKET
+        百味相伴·家不再远
+        A JOURNEY TO ASIA
+        Bellevue | (425)-643-8558
+        www.asianfamilymkt.com
+        Lane 5
+        Cashier: HONG L.
+        Dec 11, 2026 07:56 PM
+        CHIPS NUTS
+        1  RICE CRACKERS FIVE SPICE FLAVOR  $2.99
+        Regular Price $3.99
+        Promotional Price ($1.00 Off) $2.99
+        1  RICE CRACKERS SPICY FLAVOR  $2.99
+        Regular Price $3.99
+        Promotional Price ($1.00 Off) $2.99
+        COOKIE PUFFED
+        1  LONGJING GREEN TEA CAKE  $9.99
+        1  MUNG BEAN CAKE LONGJING GREEN TEA  $9.99
+        FLAVOR
+        COOLER FOOD
+        1  DESSERT TOFU  $1.79
+        FROZEN FOOD
+        2  COOKED BEEF MEATBALLS  $13.18
+        $6.59 each
+        HERB MIX TEA CANDY
+        1  INSTANT SOFT TOFU POWDER  $4.99
+        INSTANT NOODLE
+        13 INSTANT RICE NOODLES  $38.87
+        $2.99 each
+        Regular Price $55.77
+        Promotional Price ($1.30 Off) $38.87
+        PEARS
+        1  PEAR 21TH CENTURY 4CT PACK 35941  $4.49
+        SNACK MEAT FLOSS
+        1  SPICY SOYBEAN SNACK  $1.99
+        1  ORIGINAL FLV JUICY STINKY TOFU  $4.99
+        1  KONJAC SNACK SESAME PASTE FLAVOR  $5.49
+        SOFT DRINK TAX
+        1  JASMINE HONEY TEA  T $13.99
+        Regular Price $25.35
+        Promotional Price ($11.36 Off) $13.99
+        Sales Tax - Bellevue
+        1  TANGERINE PEEL & PLUM  T $13.99
+        Regular Price $25.35
+        Promotional Price ($11.36 Off) $13.99
+        Sales Tax - Bellevue
+        Savings & Rewards
+        Reward Points Earned  129
+        Promotions  $41.62
+        Overall Savings  $41.62
+    """.trimIndent()
 }

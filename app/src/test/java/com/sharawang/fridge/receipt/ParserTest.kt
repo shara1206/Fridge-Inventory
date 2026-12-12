@@ -24,6 +24,10 @@ class ParserTest {
         assertEquals(Store.WHOLE_FOODS, parse(SampleReceipts.WHOLE_FOODS).store)
         assertEquals(Store.COSTCO, parse(SampleReceipts.COSTCO).store)
         assertEquals(Store.UWAJIMAYA, parse(SampleReceipts.UWAJIMAYA).store)
+        assertEquals(
+            Store.ASIAN_FAMILY_MARKET,
+            parse(SampleReceipts.ASIAN_FAMILY_MARKET).store
+        )
         assertEquals(Store.OTHER, parse(SampleReceipts.UNKNOWN_STORE).store)
     }
 
@@ -40,7 +44,8 @@ class ParserTest {
             SampleReceipts.UNKNOWN_STORE,
             SampleReceipts.H_MART_BELLEVUE,
             SampleReceipts.COSTCO,
-            SampleReceipts.UWAJIMAYA
+            SampleReceipts.UWAJIMAYA,
+            SampleReceipts.ASIAN_FAMILY_MARKET
         ).map { parse(it) }
 
         val forbidden = listOf("total", "tax", "visa", "gst", "savings", "interac", "items")
@@ -226,6 +231,47 @@ class ParserTest {
         assertEquals("Onigiri, Tuna Mayo", receipt.lines[0].name)
         assertEquals(249, receipt.lines[0].priceCents)
         assertEquals(669, receipt.lines[3].priceCents)
+    }
+
+    // ---- Asian Family Market ---------------------------------------------
+
+    @Test
+    fun `asian family market skips promo lines and reads leading quantities`() {
+        val receipt = parse(SampleReceipts.ASIAN_FAMILY_MARKET)
+        assertEquals(LocalDate.of(2026, 12, 11), receipt.purchasedOn)
+        assertEquals(
+            listOf(
+                "Rice Crackers Five Spice Flavor",
+                "Rice Crackers Spicy Flavor",
+                "Longjing Green Tea Cake",
+                "Mung Bean Cake Longjing Green Tea Flavor",
+                "Dessert Tofu",
+                "Cooked Beef Meatballs",
+                "Instant Soft Tofu Powder",
+                "Instant Rice Noodles",
+                "Pear 21th Century 4ct Pack",
+                "Spicy Soybean Snack",
+                "Original Flavor Juicy Stinky Tofu",
+                "Konjac Snack Sesame Paste Flavor",
+                "Jasmine Honey Tea",
+                "Tangerine Peel & Plum"
+            ),
+            names(receipt)
+        )
+        fun line(start: String) = receipt.lines.first { it.name.startsWith(start) }
+        assertEquals(2.0, line("Cooked Beef").quantity, 0.0)
+        assertEquals(1318, line("Cooked Beef").priceCents)
+        assertEquals(13.0, line("Instant Rice").quantity, 0.0)
+        assertEquals(3887, line("Instant Rice").priceCents)
+        assertEquals(1399, line("Jasmine").priceCents)
+        // Promotional prices were paid: regular $171.35 less $41.62 savings.
+        assertEquals(12973, receipt.lines.sumOf { it.priceCents ?: 0 })
+    }
+
+    @Test
+    fun `reads a date written with the month name`() {
+        val receipt = parse("CORNER GROCERY\nDecember 3 2026\nBANANAS  1.18")
+        assertEquals(LocalDate.of(2026, 12, 3), receipt.purchasedOn)
     }
 
     // ---- fallback ----------------------------------------------------------

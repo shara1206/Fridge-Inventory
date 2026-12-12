@@ -31,7 +31,31 @@ class AsianFamilyMarketParser : LineBasedParser() {
      * `2 @ 6.59`, the "item, then its count" shape the base parser reads, drops the "T" flag,
      * and joins a wrapped name (`... LONGJING GREEN TEA` / `FLAVOR`) back onto its item.
      */
-    override fun preprocess(lines: List<String>): List<String> {
+    override fun preprocess(lines: List<String>): List<String> = splitItems(joinColumns(lines))
+
+    /**
+     * The name is always the first line to the right of the quantity. OCR can read the
+     * quantity or the price column as a line of its own: `1` / `DESSERT TOFU  $1.79`, or
+     * `1  DESSERT TOFU` / `$1.79`. Put those back on one line.
+     */
+    private fun joinColumns(lines: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        for (line in lines) {
+            val previous = out.lastOrNull()
+            if (previous != null && BARE_QTY.matches(previous) && line.first().isLetter()) {
+                out[out.lastIndex] = "$previous  $line"
+            } else if (previous != null && BARE_PRICE.matches(line) &&
+                UNPRICED_ITEM.matches(previous)
+            ) {
+                out[out.lastIndex] = "$previous  $line"
+            } else {
+                out.add(line)
+            }
+        }
+        return out
+    }
+
+    private fun splitItems(lines: List<String>): List<String> {
         val out = mutableListOf<String>()
         var lastItem = -1 // index in [out] of the item on the line just before this one
         lines.forEachIndexed { i, line ->
@@ -66,5 +90,8 @@ class AsianFamilyMarketParser : LineBasedParser() {
         val QTY_ITEM =
             Regex("""^(\d{1,3})\s+(.*?\S)\s+(?:T\s+)?[$]?(\d{1,3}(?:,\d{3})*\.\d{2})$""")
         val WRAPPED_NAME = Regex("""^[A-Za-z][A-Za-z &'/-]*$""")
+        val BARE_QTY = Regex("""^\d{1,3}$""")
+        val BARE_PRICE = Regex("""^(?:T\s+)?[$]?\d{1,3}(?:,\d{3})*\.\d{2}$""")
+        val UNPRICED_ITEM = Regex("""^\d{1,3}\s+[A-Za-z][^$]*[A-Za-z]$""")
     }
 }

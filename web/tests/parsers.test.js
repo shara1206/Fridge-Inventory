@@ -201,6 +201,21 @@ test('asian family market skips promo lines and reads leading quantities', () =>
   assert.equal(r.lines.reduce((sum, l) => sum + l.priceCents, 0), 12973);
 });
 
+test('asian family market rejoins a quantity or price OCR split off the name', () => {
+  const split = S.ASIAN_FAMILY_MARKET
+    .replace('1  DESSERT TOFU  $1.79', '1\nDESSERT TOFU  $1.79')
+    .replace('13 INSTANT RICE NOODLES  $38.87', '13 INSTANT RICE NOODLES\n$38.87')
+    .replace('1  JASMINE HONEY TEA  T $13.99', '1\nJASMINE HONEY TEA\nT $13.99');
+  assert.notEqual(split, S.ASIAN_FAMILY_MARKET);
+  const r = parseReceipt(split);
+  assert.deepEqual(names(r), names(parseReceipt(S.ASIAN_FAMILY_MARKET)));
+  const line = (start) => r.lines.find((l) => l.name.startsWith(start));
+  assert.equal(line('Dessert Tofu').priceCents, 179);
+  assert.equal(line('Instant Rice').quantity, 13);
+  assert.equal(line('Instant Rice').priceCents, 3887);
+  assert.equal(line('Jasmine').priceCents, 1399);
+});
+
 test('reads a date written with the month name', () => {
   const r = parseReceipt('CORNER GROCERY\nDecember 3 2026\nBANANAS  1.18');
   assert.equal(r.purchasedOn, '2026-12-03');

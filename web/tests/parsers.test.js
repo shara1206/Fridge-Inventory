@@ -158,3 +158,15 @@ test('uwajimaya drops the amount due and item codes', () => {
     ['Onigiri, Tuna Mayo', 'Nobo Sake Onigiri', 'House Gelatin Cookng', 'Ina Orange Jelly Mix']);
   assert.equal(r.totalCents, 1672);
 });
+
+test('uwajimaya reads a price that OCR put on the UPC row', () => {
+  const shifted = S.UWAJIMAYA
+    .replace('ONIGIRI, TUNA MAYO  2.49 TF\n20905200000', 'ONIGIRI, TUNA MAYO\n20905200000  2.49 TF')
+    .replace('INA ORANGE JELLY MIX  6.69 F\n490113888313', 'INA ORANGE JELLY MIX\n490113888313  6.69 F');
+  assert.notEqual(shifted, S.UWAJIMAYA);
+  const r = parseReceipt(shifted);
+  assert.equal(r.lines.length, 4);
+  assert.equal(r.lines[0].name, 'Onigiri, Tuna Mayo');
+  assert.equal(r.lines[0].priceCents, 249);
+  assert.equal(r.lines[3].priceCents, 669);
+});

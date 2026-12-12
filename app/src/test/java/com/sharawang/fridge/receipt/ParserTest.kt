@@ -209,6 +209,25 @@ class ParserTest {
         assertEquals(1672, receipt.totalCents)
     }
 
+    @Test
+    fun `uwajimaya reads a price that OCR put on the UPC row`() {
+        val shifted = SampleReceipts.UWAJIMAYA
+            .replace(
+                "ONIGIRI, TUNA MAYO  2.49 TF\n20905200000",
+                "ONIGIRI, TUNA MAYO\n20905200000  2.49 TF"
+            )
+            .replace(
+                "INA ORANGE JELLY MIX  6.69 F\n490113888313",
+                "INA ORANGE JELLY MIX\n490113888313  6.69 F"
+            )
+        assertTrue(shifted != SampleReceipts.UWAJIMAYA)
+        val receipt = parse(shifted)
+        assertEquals(4, receipt.lines.size)
+        assertEquals("Onigiri, Tuna Mayo", receipt.lines[0].name)
+        assertEquals(249, receipt.lines[0].priceCents)
+        assertEquals(669, receipt.lines[3].priceCents)
+    }
+
     // ---- fallback ----------------------------------------------------------
 
     @Test

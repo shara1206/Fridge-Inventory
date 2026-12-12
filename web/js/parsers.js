@@ -419,6 +419,8 @@ const costco = new LineBasedParser({
   },
 });
 
+const UWAJIMAYA_UPC_PRICE = /^\d{8,14}\s+([$]?\d{1,3}(?:,\d{3})*\.\d{2}\s*[A-Za-z]{0,2})$/;
+
 const uwajimaya = new LineBasedParser({
   store: 'UWAJIMAYA',
   matches: (text) => text.toUpperCase().includes('UWAJIMAYA'),
@@ -426,6 +428,21 @@ const uwajimaya = new LineBasedParser({
     /\bDUE\b/,
     /\bUSD\b/,
   ],
+  // The price is printed between the name and the UPC line under it, so OCR can put it on
+  // the UPC's row: `ONIGIRI, TUNA MAYO` / `20905200000  2.49 TF`. Move it up to the name.
+  preprocess(lines) {
+    const out = [];
+    for (const line of lines) {
+      const upc = UWAJIMAYA_UPC_PRICE.exec(line);
+      const previous = out[out.length - 1];
+      if (upc && previous !== undefined && trailingPriceCents(previous) === null) {
+        out[out.length - 1] = `${previous}  ${upc[1]}`;
+      } else {
+        out.push(line);
+      }
+    }
+    return out;
+  },
 });
 
 function formatCents(cents) {

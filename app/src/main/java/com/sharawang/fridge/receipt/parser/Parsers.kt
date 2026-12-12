@@ -13,6 +13,8 @@ object Parsers {
         TtParser(),
         TraderJoesParser(),
         WholeFoodsParser(),
+        CostcoParser(),
+        UwajimayaParser(),
         GenericParser()
     )
 

@@ -244,6 +244,8 @@ function findDate(rawText) {
 
 // ---- stores ------------------------------------------------------------------
 
+const HMART_BRAND_PREFIX = /^[A-Za-z]{1,5}\)\s*/;
+
 const hmart = new LineBasedParser({
   store: 'HMART',
   matches: (text) => {
@@ -257,7 +259,15 @@ const hmart = new LineBasedParser({
     /\bCUSTOMER\s?COPY\b|\bMERCHANT\s?COPY\b/,
     /\bQTY\b\s*:?\s*\d+\s*$/,
     /\bFOOD\s?STAMP\b/,
+    // "Regular Price 4.49 , You saved 1.51" under a sale item, and the savings footer.
+    /\bREGULAR\s?PRICE\b|\bYOU\s?SAVED\b|\bGREAT\s?BUY\b/,
+    /\bBALANCE\b/,
   ],
+  // Names can start with a short brand or section code and a ")": "SR)TRADIONAL TOFU",
+  // "PROD)LARGE AVOCADO".
+  stripCodes(name) {
+    return LineBasedParser.prototype.stripCodes.call(this, name.replace(HMART_BRAND_PREFIX, ''));
+  },
   extraAbbreviations: {
     KIM: 'Kimchi', KMCHI: 'Kimchi', GOCHU: 'Gochujang',
     TFU: 'Tofu', SOYBN: 'Soybean', SESME: 'Sesame',
@@ -361,10 +371,71 @@ const wholeFoods = new LineBasedParser({
   },
 });
 
+const COSTCO_INSTANT_SAVINGS =
+  /^\d{6,}\s*\/\s*(\d{3,})\s+(\d{1,3}(?:,\d{3})*\.\d{2})-\s*[A-Za-z]?$/;
+const COSTCO_TAX_FLAG = /^E\s+/;
+const COSTCO_ITEM_NUMBER = /^\d{3,}\s+/;
+
+const costco = new LineBasedParser({
+  store: 'COSTCO',
+  matches: (text) => text.toUpperCase().includes('COSTCO'),
+  extraNoise: [
+    /\bAMOUNT\b/,
+    /\bSEQ\s?#|\bOP\s?#|\bAPP\s?#/,
+  ],
+  extraAbbreviations: {
+    CHCK: 'Chicken', TAKEAWY: 'Takeaway',
+  },
+  // "E" marks a tax-exempt line, then the item number: "E 1450796 BARE CHCK CH".
+  stripCodes(name) {
+    return LineBasedParser.prototype.stripCodes.call(
+      this, name.replace(COSTCO_TAX_FLAG, '').replace(COSTCO_ITEM_NUMBER, ''),
+    );
+  },
+  // An instant saving is its own line after the item, "0000394310 / 1895187  3.00-A",
+  // naming the item number it applies to. Take it off that item's price so the list shows
+  // what was paid, and drop the line.
+  preprocess(lines) {
+    const out = [];
+    for (const line of lines) {
+      const saving = COSTCO_INSTANT_SAVINGS.exec(line);
+      if (!saving) {
+        out.push(line);
+        continue;
+      }
+      const itemNumber = saving[1];
+      let index = -1;
+      for (let i = out.length - 1; i >= 0; i--) {
+        const code = out[i].replace(COSTCO_TAX_FLAG, '').split(/\s+/)[0];
+        if (code === itemNumber) { index = i; break; }
+      }
+      if (index < 0) continue;
+      const price = trailingPriceCents(out[index]);
+      if (price === null) continue;
+      const paid = Math.max(0, price - toCents(saving[2]));
+      out[index] = `${out[index].replace(TRAILING_PRICE, '').trimEnd()}  ${formatCents(paid)}`;
+    }
+    return out;
+  },
+});
+
+const uwajimaya = new LineBasedParser({
+  store: 'UWAJIMAYA',
+  matches: (text) => text.toUpperCase().includes('UWAJIMAYA'),
+  extraNoise: [
+    /\bDUE\b/,
+    /\bUSD\b/,
+  ],
+});
+
+function formatCents(cents) {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+}
+
 const generic = new LineBasedParser({ store: 'OTHER', matches: () => true });
 
 /** Order matters: the generic parser matches everything, so it stays last. */
-export const PARSERS = [hmart, tt, traderJoes, wholeFoods, generic];
+export const PARSERS = [hmart, tt, traderJoes, wholeFoods, costco, uwajimaya, generic];
 
 export function parseReceipt(rawText) {
   const parser = PARSERS.find((p) => p.matches(rawText)) ?? generic;

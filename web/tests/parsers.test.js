@@ -11,12 +11,15 @@ test('detects each store', () => {
   assert.equal(parseReceipt(S.TT).store, 'TT');
   assert.equal(parseReceipt(S.TRADER_JOES).store, 'TRADER_JOES');
   assert.equal(parseReceipt(S.WHOLE_FOODS).store, 'WHOLE_FOODS');
+  assert.equal(parseReceipt(S.COSTCO).store, 'COSTCO');
+  assert.equal(parseReceipt(S.UWAJIMAYA).store, 'UWAJIMAYA');
   assert.equal(parseReceipt(S.UNKNOWN_STORE).store, 'OTHER');
 });
 
 test('drops totals taxes and payment lines', () => {
   const forbidden = ['total', 'tax', 'visa', 'gst', 'savings', 'interac', 'items'];
-  for (const text of [S.H_MART, S.TT, S.TT_US, S.TRADER_JOES, S.WHOLE_FOODS, S.UNKNOWN_STORE]) {
+  for (const text of [S.H_MART, S.TT, S.TT_US, S.TRADER_JOES, S.WHOLE_FOODS, S.UNKNOWN_STORE,
+    S.H_MART_BELLEVUE, S.COSTCO, S.UWAJIMAYA]) {
     for (const name of names(parseReceipt(text))) {
       for (const word of forbidden) {
         assert.ok(!name.toLowerCase().includes(word), `parsed a noise line as an item: '${name}'`);
@@ -119,4 +122,39 @@ test('blank text yields no lines', () => {
 test('windows line endings from a paste parse the same', () => {
   const r = parseReceipt(S.H_MART.replace(/\n/g, '\r\n'));
   assert.equal(r.lines.length, 4);
+});
+
+test('h mart skips regular price and savings lines and brand prefixes', () => {
+  const r = parseReceipt(S.H_MART_BELLEVUE);
+  assert.equal(r.store, 'HMART');
+  assert.equal(r.purchasedOn, '2026-10-27');
+  assert.equal(r.lines.length, 14);
+  assert.ok(names(r).every((n) => !/Regular|Saved|Balance|Great Buy/i.test(n)));
+  assert.ok(names(r).includes('Large Avocado'));
+  assert.ok(names(r).includes('Coconut Tofu D'));
+  assert.equal(r.lines.reduce((sum, l) => sum + l.priceCents, 0), 8303);
+});
+
+test('costco takes instant savings off the item they name', () => {
+  const r = parseReceipt(S.COSTCO);
+  assert.equal(r.purchasedOn, '2026-10-20');
+  assert.equal(r.lines.length, 8);
+  const price = (start) => r.lines.find((l) => l.name.startsWith(start)).priceCents;
+  assert.equal(price('Glad'), 899);
+  assert.equal(price('Oadwmn'), 1599);
+  assert.equal(price('Cascshnboost'), 1399);
+  assert.equal(price('SR Vitamin'), 2399);
+  assert.ok(names(r).includes('Persimmons'));
+  assert.ok(names(r).includes('Haagen Dazs'));
+  // What was paid adds up to the printed subtotal.
+  assert.equal(r.lines.reduce((sum, l) => sum + l.priceCents, 0), 12192);
+  assert.equal(r.totalCents, 13013);
+});
+
+test('uwajimaya drops the amount due and item codes', () => {
+  const r = parseReceipt(S.UWAJIMAYA);
+  assert.equal(r.purchasedOn, '2026-10-27');
+  assert.deepEqual(names(r),
+    ['Onigiri, Tuna Mayo', 'Nobo Sake Onigiri', 'House Gelatin Cookng', 'Ina Orange Jelly Mix']);
+  assert.equal(r.totalCents, 1672);
 });

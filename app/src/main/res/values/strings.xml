@@ -93,6 +93,8 @@
     <string name="scan_header">%1$s · %2$s · %3$d of %4$d</string>
     <string name="scan_date_unknown">date not found</string>
     <string name="scan_no_price">no price</string>
+    <string name="scan_names_remembered">Renamed lines are remembered for this store next time.</string>
+    <string name="scan_name_known">known name</string>
     <string name="scan_select_all">Select all</string>
     <string name="scan_select_none">Select none</string>
     <string name="scan_add_items">Add %1$d items</string>

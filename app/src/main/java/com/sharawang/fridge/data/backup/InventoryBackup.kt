@@ -6,6 +6,7 @@ import com.sharawang.fridge.data.local.FoodCategory
 import com.sharawang.fridge.data.local.FoodItem
 import com.sharawang.fridge.data.local.StorageArea
 import com.sharawang.fridge.data.local.Store
+import com.sharawang.fridge.data.names.RememberedName
 import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,7 +37,8 @@ object InventoryBackup {
     fun encode(
         items: List<FoodItem>,
         exportedOn: LocalDate = LocalDate.now(),
-        events: List<ConsumptionEvent> = emptyList()
+        events: List<ConsumptionEvent> = emptyList(),
+        names: List<RememberedName> = emptyList()
     ): String {
         val array = JSONArray()
         items.forEach { item ->
@@ -80,7 +82,42 @@ object InventoryBackup {
             put("exportedOn", exportedOn.toString())
             put("items", array)
             put("events", eventArray)
+            // Optional and additive, so older versions of either app still read the file.
+            put(
+                "names",
+                JSONArray().apply {
+                    names.forEach { n ->
+                        put(
+                            JSONObject().apply {
+                                put("store", n.store.name)
+                                put("receiptName", n.receiptName)
+                                put("name", n.name)
+                            }
+                        )
+                    }
+                }
+            )
         }.toString(2)
+    }
+
+    /** Remembered receipt-name renames. Empty for any file written before they existed. */
+    fun decodeNames(text: String): List<RememberedName> {
+        val root = try {
+            JSONObject(text)
+        } catch (e: Exception) {
+            throw BackupFormatException("Not a JSON document: ${e.message}")
+        }
+        val array = root.optJSONArray("names") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val json = array.optJSONObject(index) ?: return@mapNotNull null
+            val receiptName = json.optString("receiptName").trim()
+            val name = json.optString("name").trim()
+            val store = Store.entries.firstOrNull {
+                it.name.equals(json.optString("store"), ignoreCase = true)
+            }
+            if (receiptName.isEmpty() || name.isEmpty() || store == null) return@mapNotNull null
+            RememberedName(store, receiptName, name)
+        }
     }
 
     /**

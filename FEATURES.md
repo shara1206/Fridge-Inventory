@@ -32,6 +32,9 @@ or should not have it, the change updates this table instead, with the reason.
 | PCC parser | ⏳ | ⏳ | Waiting on real receipt text |
 | Review lines before adding (keep, rename, storage area) | ✅ | ✅ | |
 | Share or export the receipt's OCR text | ✅ | ✅ | Same text format |
+| Remember renamed receipt lines per store, apply them on the next receipt | ✅ | ✅ | Kept in backups (`names`), both directions |
+| Built-in Chinese names for common produce (莴笋, 豆苗…) when the app is in Chinese | ✅ | ✅ | Same table; a web test compares the two |
+| AI Chinese-name suggestions on the review screen, with your own API key | ❌ | ✅ | Opt-in, needs the key from photo reading; sends item names only. Android has no `INTERNET` permission by design, so it relies on the two rows above |
 | **History** | | | |
 | Whole consumption log, no cap | ✅ | ✅ | |
 | Grouped by Monday-start week with eaten / thrown subtotals | ✅ | ✅ | |

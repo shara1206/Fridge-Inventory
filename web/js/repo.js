@@ -8,7 +8,7 @@ import { guess } from './shelf-life.js';
 import { CATEGORIES, STORES, addDays, daysBetween, today, weekStart } from './model.js';
 
 export function emptyState() {
-  return { nextId: 1, items: [], events: [], purchases: [], lastBackupOn: null };
+  return { nextId: 1, items: [], events: [], purchases: [], lastBackupOn: null, names: {} };
 }
 
 function newId(state) {

@@ -6,6 +6,7 @@ import com.sharawang.fridge.data.local.FoodCategory
 import com.sharawang.fridge.data.local.FoodItem
 import com.sharawang.fridge.data.local.StorageArea
 import com.sharawang.fridge.data.local.Store
+import com.sharawang.fridge.data.names.RememberedName
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -195,5 +196,28 @@ class InventoryBackupTest {
         """.trimIndent()
 
         assertTrue(InventoryBackup.decodeEvents(json).isEmpty())
+    }
+
+    @Test
+    fun `remembered names ride along and old files have none`() {
+        val names = listOf(
+            RememberedName(Store.TT, "LETTUCE STEM", "莴笋"),
+            RememberedName(Store.COSTCO, "PERSIMMONS", "柿子")
+        )
+        val text = InventoryBackup.encode(items, today, names = names)
+        assertEquals(names, InventoryBackup.decodeNames(text))
+        val old = InventoryBackup.encode(items, today).replace("\"names\"", "\"ignored\"")
+        assertTrue(InventoryBackup.decodeNames(old).isEmpty())
+    }
+
+    @Test
+    fun `reads names written by the web app`() {
+        val text = """{"format":"fridge-inventory","version":2,"items":[],
+            "names":[{"store":"TT","receiptName":"PEA TIPS","name":"豆苗"},
+            {"store":"SAFEWAY","receiptName":"X","name":"Y"}]}"""
+        assertEquals(
+            listOf(RememberedName(Store.TT, "PEA TIPS", "豆苗")),
+            InventoryBackup.decodeNames(text)
+        )
     }
 }

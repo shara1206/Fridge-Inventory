@@ -4,6 +4,7 @@
 // Unknown enum values decay to their neutral member instead of failing the import: losing a
 // category label is a much smaller loss than losing the file.
 
+import { fromList, toList } from './names.js';
 import { CATEGORIES, FINISH_REASONS, STORAGE_AREAS, STORES, isIsoDate, today } from './model.js';
 
 export const FORMAT = 'fridge-inventory';
@@ -11,7 +12,7 @@ export const VERSION = 2;
 
 export class BackupFormatError extends Error {}
 
-export function encode(items, events, exportedOn = today()) {
+export function encode(items, events, exportedOn = today(), names = {}) {
   return JSON.stringify({
     format: FORMAT,
     version: VERSION,
@@ -41,6 +42,8 @@ export function encode(items, events, exportedOn = today()) {
       recordedAt: e.recordedAt ?? 0,
       valueCents: e.valueCents ?? null,
     })),
+    // Optional and additive, so older versions of either app still read the file.
+    names: toList(names),
   }, null, 2);
 }
 
@@ -71,7 +74,7 @@ function name(raw) {
 }
 
 /**
- * @returns {{items: object[], events: object[]}} without ids; the receiving store assigns
+ * @returns {{items: object[], events: object[], names: object}} without ids; the receiving store assigns
  * them, since ids from another install would collide.
  */
 export function decode(text) {
@@ -122,5 +125,11 @@ export function decode(text) {
       valueCents: intOrNull(j.valueCents),
     }));
 
-  return { items, events };
+  const names = fromList((Array.isArray(root.names) ? root.names : [])
+    .filter((j) => j && typeof j === 'object' && typeof j.receiptName === 'string'
+      && typeof j.name === 'string')
+    .map((j) => ({ store: pick(j.store, storeKeys, null), receiptName: j.receiptName, name: j.name }))
+    .filter((j) => j.store != null));
+
+  return { items, events, names };
 }

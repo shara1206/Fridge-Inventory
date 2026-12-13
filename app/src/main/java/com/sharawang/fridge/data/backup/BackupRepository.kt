@@ -5,6 +5,8 @@ import android.net.Uri
 import com.sharawang.fridge.data.local.ConsumptionEvent
 import com.sharawang.fridge.data.local.FoodItem
 import com.sharawang.fridge.data.local.isFinished
+import com.sharawang.fridge.data.names.NameMemory
+import com.sharawang.fridge.data.names.NameMemoryRepository
 import com.sharawang.fridge.data.repo.InventoryRepository
 import com.sharawang.fridge.receipt.ReceiptTextExport
 import java.time.LocalDate
@@ -28,7 +30,8 @@ enum class ImportMode {
  */
 class BackupRepository(
     private val context: Context,
-    private val repository: InventoryRepository
+    private val repository: InventoryRepository,
+    private val names: NameMemoryRepository
 ) {
 
     /** Suggested filename; the user can rename it in the system picker. */
@@ -38,7 +41,11 @@ class BackupRepository(
     /** @return how many item rows were written. The consumption log rides along. */
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
         val items = repository.allItems()
-        val text = InventoryBackup.encode(items, events = repository.allEvents())
+        val text = InventoryBackup.encode(
+            items,
+            events = repository.allEvents(),
+            names = NameMemory.toList(names.all())
+        )
         context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
             stream.write(text.toByteArray())
         } ?: throw BackupFormatException("Could not open that file for writing")
@@ -70,9 +77,15 @@ class BackupRepository(
 
         val items = InventoryBackup.decode(text)
         val events = InventoryBackup.decodeEvents(text)
+        val remembered = InventoryBackup.decodeNames(text)
         when (mode) {
             ImportMode.REPLACE -> repository.replaceAll(items, events)
             ImportMode.MERGE -> merge(items, events)
+        }
+        // After the inventory, which is what matters if this fails. A file from before names
+        // were backed up has none, and replacing with that would wipe this phone's for nothing.
+        if (remembered.isNotEmpty()) {
+            names.import(remembered, replace = mode == ImportMode.REPLACE)
         }
         items.size
     }

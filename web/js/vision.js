@@ -26,7 +26,7 @@ export const PROMPT = [
 ].join(' ');
 
 /** Builds the fetch() arguments for one provider. Pure, so tests can check it. */
-export function buildRequest({ provider, apiKey, model }, imageBase64, mediaType) {
+export function buildRequest({ provider, apiKey, model }, imageBase64, mediaType, prompt = PROMPT) {
   const p = PROVIDERS[provider];
   if (!p) throw new Error(`Unknown provider: ${provider}`);
   const useModel = (model || '').trim() || p.defaultModel;
@@ -40,8 +40,8 @@ export function buildRequest({ provider, apiKey, model }, imageBase64, mediaType
           contents: [{
             role: 'user',
             parts: [
-              { inline_data: { mime_type: mediaType, data: imageBase64 } },
-              { text: PROMPT },
+              ...(imageBase64 ? [{ inline_data: { mime_type: mediaType, data: imageBase64 } }] : []),
+              { text: prompt },
             ],
           }],
         }),
@@ -59,8 +59,9 @@ export function buildRequest({ provider, apiKey, model }, imageBase64, mediaType
           input: [{
             role: 'user',
             content: [
-              { type: 'input_image', image_url: `data:${mediaType};base64,${imageBase64}` },
-              { type: 'input_text', text: PROMPT },
+              ...(imageBase64
+                ? [{ type: 'input_image', image_url: `data:${mediaType};base64,${imageBase64}` }] : []),
+              { type: 'input_text', text: prompt },
             ],
           }],
         }),
@@ -85,8 +86,10 @@ export function buildRequest({ provider, apiKey, model }, imageBase64, mediaType
         messages: [{
           role: 'user',
           content: [
-            { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } },
-            { type: 'text', text: PROMPT },
+            ...(imageBase64
+              ? [{ type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } }]
+              : []),
+            { type: 'text', text: prompt },
           ],
         }],
       }),
@@ -165,4 +168,48 @@ export async function transcribe(settings, file, fetchImpl = fetch) {
   const response = await fetchImpl(url, init);
   const json = await response.json().catch(() => null);
   return readResponse(settings.provider, response.status, json);
+}
+
+/**
+ * Asks for the Chinese names a shopper would use for receipt lines. Only names go out, no
+ * photo. The answer is a suggestion the user reviews on the same screen before saving.
+ */
+export function translatePrompt(storeLabel, names) {
+  return [
+    `These item names are from a grocery receipt from ${storeLabel} in the United States.`,
+    'Receipts abbreviate names (for example "INST RC NDL" is instant rice noodles).',
+    'For each one, give the short Simplified Chinese name a Chinese shopper would call',
+    'the product at home, such as 莴笋, 豆苗 or 牛肉丸, not a word-for-word translation.',
+    'Keep a brand only if it is part of how the product is known.',
+    'If a name is too unclear to tell, give your best short guess.',
+    `Answer with only a JSON array of ${names.length} strings, in the same order, with no`,
+    'Markdown and no code fences.',
+    '',
+    JSON.stringify(names),
+  ].join('\n');
+}
+
+/** Pulls the array of Chinese names out of the model's reply. Throws if it does not fit. */
+export function readNames(text, count) {
+  const body = stripFences(text);
+  const start = body.indexOf('[');
+  const end = body.lastIndexOf(']');
+  let parsed;
+  try {
+    parsed = JSON.parse(body.slice(start, end + 1));
+  } catch {
+    throw new Error('The model did not answer with a list of names.');
+  }
+  if (!Array.isArray(parsed) || parsed.length !== count) {
+    throw new Error('The model did not answer with one name per line.');
+  }
+  return parsed.map((n) => String(n ?? '').trim());
+}
+
+/** Sends receipt names (text only) and returns one Chinese name per input name. */
+export async function translateNames(settings, storeLabel, names, fetchImpl = fetch) {
+  const { url, init } = buildRequest(settings, null, null, translatePrompt(storeLabel, names));
+  const response = await fetchImpl(url, init);
+  const json = await response.json().catch(() => null);
+  return readNames(readResponse(settings.provider, response.status, json), names.length);
 }

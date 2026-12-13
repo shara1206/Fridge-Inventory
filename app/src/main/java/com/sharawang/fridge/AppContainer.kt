@@ -5,6 +5,7 @@ import com.sharawang.fridge.data.SettingsRepository
 import com.sharawang.fridge.data.backup.BackupRepository
 import com.sharawang.fridge.data.labels.LabelRepository
 import com.sharawang.fridge.data.local.AppDatabase
+import com.sharawang.fridge.data.names.NameMemoryRepository
 import com.sharawang.fridge.data.repo.InventoryRepository
 import com.sharawang.fridge.notify.ReminderScheduler
 import com.sharawang.fridge.receipt.ReceiptScanner
@@ -19,6 +20,7 @@ class AppContainer(context: Context) {
     val scanner = ReceiptScanner()
     val settingsRepository = SettingsRepository(context.applicationContext)
     val reminderScheduler = ReminderScheduler(context.applicationContext)
-    val backupRepository = BackupRepository(context.applicationContext, repository)
+    val nameMemory = NameMemoryRepository(context.applicationContext)
+    val backupRepository = BackupRepository(context.applicationContext, repository, nameMemory)
     val labelRepository = LabelRepository(context.applicationContext, repository)
 }

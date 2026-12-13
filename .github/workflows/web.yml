@@ -5,9 +5,9 @@ name: Web app
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/web.yml']
+    paths: ['web/**', '.github/workflows/web.yml', 'app/src/main/java/com/sharawang/fridge/data/names/**']
   pull_request:
-    paths: ['web/**', '.github/workflows/web.yml']
+    paths: ['web/**', '.github/workflows/web.yml', 'app/src/main/java/com/sharawang/fridge/data/names/**']
   workflow_dispatch:
 
 jobs:

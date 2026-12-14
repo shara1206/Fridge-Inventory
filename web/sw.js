@@ -2,7 +2,7 @@
 // is the opt-in receipt photo reading (a POST, which passes straight through here); this
 // only serves the app's own files. Bump VERSION whenever a file below changes, so
 // phones pick up the new copy on their next visit.
-const VERSION = 'fridge-v8';
+const VERSION = 'fridge-v9';
 const FILES = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const FILES = [
   './js/i18n.js',
   './js/labels.js',
   './js/model.js',
+  './js/names.js',
   './js/parsers.js',
   './js/receipt-text.js',
   './js/repo.js',

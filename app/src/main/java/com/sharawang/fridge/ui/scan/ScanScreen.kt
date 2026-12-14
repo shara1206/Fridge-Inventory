@@ -129,6 +129,11 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit) {
                         ),
                         style = MaterialTheme.typography.labelLarge
                     )
+                    Text(
+                        stringResource(R.string.scan_names_remembered),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (state.emptyResult) {
                         Text(
                             stringResource(R.string.scan_no_lines),
@@ -234,7 +239,11 @@ private fun ReviewRow(
                 }
             }
             Text(
-                line.parsed.rawLine,
+                if (line.remembered) {
+                    "${line.parsed.rawLine} · ${stringResource(R.string.scan_name_known)}"
+                } else {
+                    line.parsed.rawLine
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )

@@ -8,11 +8,14 @@ import androidx.lifecycle.viewModelScope
 import com.sharawang.fridge.AppContainer
 import com.sharawang.fridge.data.ShelfLife
 import com.sharawang.fridge.data.local.StorageArea
+import com.sharawang.fridge.data.names.NameMemory
+import com.sharawang.fridge.data.names.NameMemoryRepository
 import com.sharawang.fridge.data.repo.InventoryRepository
 import com.sharawang.fridge.data.repo.ReceiptEntry
 import com.sharawang.fridge.receipt.ParsedLine
 import com.sharawang.fridge.receipt.ParsedReceipt
 import com.sharawang.fridge.receipt.ReceiptScanner
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +30,9 @@ data class ReviewLine(
      * Guessed from the name, overridable per line. Fixing this here is much cheaper than
      * opening every item afterwards to move it to the freezer.
      */
-    val storageArea: StorageArea
+    val storageArea: StorageArea,
+    /** The name came from an earlier rename, or from the built-in Chinese name table. */
+    val remembered: Boolean = false
 )
 
 data class ScanUiState(
@@ -43,7 +48,8 @@ data class ScanUiState(
 
 class ScanViewModel(
     private val repository: InventoryRepository,
-    private val scanner: ReceiptScanner
+    private val scanner: ReceiptScanner,
+    private val names: NameMemoryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScanUiState())
@@ -55,18 +61,26 @@ class ScanViewModel(
         imagePath = path
         _uiState.value = ScanUiState(working = true)
         viewModelScope.launch {
-            runCatching { scanner.scan(context, uri) }
-                .onSuccess { receipt ->
+            runCatching { scanner.scan(context, uri) to names.all() }
+                .onSuccess { (receipt, memory) ->
                     _uiState.value = ScanUiState(
                         receipt = receipt,
                         // Low-confidence lines start unchecked so a bad parse can't
                         // quietly pollute the inventory.
                         lines = receipt.lines.map { line ->
+                            val known = NameMemory.suggest(
+                                memory,
+                                receipt.store,
+                                line.name,
+                                chinese = Locale.getDefault().language == "zh"
+                            )
                             ReviewLine(
                                 parsed = line,
-                                name = line.name,
+                                name = known ?: line.name,
                                 keep = line.confidence >= 0.7f,
-                                storageArea = ShelfLife.guess(line.name).storageArea
+                                // The receipt's English name feeds the keyword table better.
+                                storageArea = ShelfLife.guess(line.name).storageArea,
+                                remembered = known != null
                             )
                         },
                         // Wording lives in the UI layer so it can be localised.
@@ -126,6 +140,7 @@ class ScanViewModel(
                 },
                 imagePath = imagePath
             )
+            names.learn(receipt.store, kept.map { it.parsed.name to it.name })
             _uiState.update { it.copy(working = false, savedCount = kept.size) }
         }
     }
@@ -138,7 +153,7 @@ class ScanViewModel(
         fun factory(container: AppContainer) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ScanViewModel(container.repository, container.scanner) as T
+                ScanViewModel(container.repository, container.scanner, container.nameMemory) as T
         }
     }
 }

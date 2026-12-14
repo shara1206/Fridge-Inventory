@@ -3,7 +3,8 @@ import { encode, decode } from './backup.js';
 import { parseReceipt } from './parsers.js';
 import { guess } from './shelf-life.js';
 import { ReceiptTextExport } from './receipt-text.js';
-import { PROVIDERS, transcribe } from './vision.js';
+import { PROVIDERS, transcribe, translateNames } from './vision.js';
+import * as names from './names.js';
 import { CARDS_PER_PAGE, labelLine, labelSheet } from './labels.js';
 import {
   CATEGORIES, DUE_SOON_DAYS, STORAGE_AREAS, STORES, addDays, addMonths,
@@ -394,6 +395,8 @@ function renderScan() {
         ${l.keep ? 'checked' : ''} aria-label="${esc(l.name)}">
       <div class="review-body">
         <input data-scan-name="${index}" value="${esc(l.name)}" aria-label="${esc(t('name'))}">
+        ${l.name !== l.line.name ? `<p class="small muted">${esc(l.line.name)}${
+  l.known ? ` · ${esc(t('scan_name_known'))}` : l.ai ? ` · ${esc(t('scan_name_ai'))}` : ''}</p>` : ''}
         <div class="review-meta">
           <span>${l.line.quantity !== 1 ? `× ${esc(formatQuantity(l.line.quantity))} · ` : ''}${
   l.line.priceCents != null ? esc(formatMoney(l.line.priceCents)) : esc(t('no_price'))}</span>
@@ -408,9 +411,14 @@ function renderScan() {
       <p class="sub">${esc(t('scan_header', STORES[r.store],
     r.purchasedOn ? formatDate(r.purchasedOn) : t('scan_date_unknown'), keep, s.lines.length))}</p>
       ${s.lines.length === 0 ? `<p class="banner warn">${esc(t('scan_no_lines'))}</p>` : `
+      <p class="small muted">${esc(t('scan_names_remembered'))}</p>
+      ${s.translateError ? `<p class="banner warn">${esc(s.translateError)}</p>` : ''}
       <div class="chips">
         <button type="button" class="text-btn" data-action="scan-all">${esc(t('scan_select_all'))}</button>
         <button type="button" class="text-btn" data-action="scan-none">${esc(t('scan_select_none'))}</button>
+        ${prefs.vision?.apiKey && s.lines.some((l) => !names.hasChinese(l.name)) ? `
+        <button type="button" class="text-btn" data-action="scan-translate" ${s.translating ? 'disabled' : ''}>
+          ${esc(t(s.translating ? 'scan_translating' : 'scan_translate'))}</button>` : ''}
       </div>
       <ul class="list">${rows}</ul>`}
     </main>
@@ -634,7 +642,7 @@ async function saveFile(name, text, type) {
 }
 
 async function exportBackup() {
-  const text = encode(state.items, state.events);
+  const text = encode(state.items, state.events, today(), state.names);
   const saved = await saveFile(`fridge-inventory-${today()}.json`, text, 'application/json');
   if (!saved) return;
   await commit((s) => { s.lastBackupOn = today(); });
@@ -661,6 +669,10 @@ async function importBackup(fileInput) {
     await commit((s) => {
       if (mode === 'replace') repo.replaceAll(s, decoded.items, decoded.events);
       else repo.mergeImport(s, decoded.items, decoded.events);
+      // A file from before names were backed up has none; that should not wipe these.
+      if (Object.keys(decoded.names).length) {
+        s.names = mode === 'replace' ? decoded.names : { ...decoded.names, ...(s.names ?? {}) };
+      }
     });
     showSnack(t('imported', decoded.items.length));
   }, { once: true });
@@ -692,6 +704,36 @@ async function readPhoto(fileInput) {
           : t('scan_photo_failed', e.message),
     };
     render();
+  }
+}
+
+/**
+ * Asks the user's model for Chinese names of the lines that have none yet. Only the names go
+ * out. The answers land in the same editable boxes, so nothing is saved unreviewed.
+ */
+async function translateLines() {
+  const scan = ui.scan;
+  const todo = scan.lines.filter((l) => !names.hasChinese(l.name));
+  if (!todo.length) return;
+  scan.translating = true;
+  scan.translateError = null;
+  render();
+  try {
+    const out = await translateNames({ provider: 'gemini', ...prefs.vision },
+      STORES[scan.receipt.store], todo.map((l) => l.line.name));
+    if (ui.scan !== scan) return;
+    todo.forEach((l, i) => {
+      if (out[i]) {
+        l.name = out[i];
+        l.ai = true;
+      }
+    });
+  } catch (e) {
+    console.error(e);
+    scan.translateError = e.status === 429 ? t('scan_photo_quota') : t('scan_translate_failed', e.message);
+  } finally {
+    scan.translating = false;
+    if (ui.scan === scan) render();
   }
 }
 
@@ -833,10 +875,15 @@ const actions = {
       text,
       receipt,
       // Low-confidence lines start unchecked so a bad parse cannot quietly pollute the list.
-      lines: receipt.lines.map((line) => ({
-        line, name: line.name, keep: line.confidence >= 0.7,
-        storageArea: guess(line.name).storageArea,
-      })),
+      lines: receipt.lines.map((line) => {
+        const known = names.suggest(state.names, receipt.store, line.name, lang() === 'zh');
+        return {
+          line, name: known ?? line.name, keep: line.confidence >= 0.7,
+          // The receipt's English name feeds the keyword table better.
+          storageArea: guess(line.name).storageArea,
+          known: known != null,
+        };
+      }),
     };
     render();
   },
@@ -844,11 +891,17 @@ const actions = {
   'scan-all': () => { ui.scan.lines.forEach((l) => { l.keep = true; }); render(); },
   'scan-none': () => { ui.scan.lines.forEach((l) => { l.keep = false; }); render(); },
   'scan-reset': () => { ui.scan = null; render(); },
+  'scan-translate': translateLines,
   'scan-commit': async () => {
     const kept = ui.scan.lines.filter((l) => l.keep && l.name.trim());
-    await commit((s) => repo.commitReceipt(s, ui.scan.receipt, kept.map((l) => ({
-      line: l.line, name: l.name.trim(), storageArea: l.storageArea,
-    }))));
+    await commit((s) => {
+      repo.commitReceipt(s, ui.scan.receipt, kept.map((l) => ({
+        line: l.line, name: l.name.trim(), storageArea: l.storageArea,
+      })));
+      s.names ??= {};
+      names.learn(s.names, ui.scan.receipt.store,
+        kept.map((l) => ({ receiptName: l.line.name, name: l.name })));
+    });
     ui.scan = null;
     showSnack(t('scan_added', kept.length));
     go('#/');

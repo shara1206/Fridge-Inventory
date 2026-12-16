@@ -141,6 +141,14 @@ test('a receipt merges into the kitchen and keeps its raw text', () => {
   assert.equal(state.purchases[0].rawText, 'H MART ...');
 });
 
+test('a receipt line keeps the category picked on the review screen', () => {
+  const { state } = kitchen();
+  const receipt = { store: 'HMART', purchasedOn: T, totalCents: 300, rawText: '', lines: [] };
+  const line = { name: 'Lettuce Stem', quantity: 1, priceCents: 300 };
+  repo.commitReceipt(state, receipt, [{ line, name: '莴笋', category: 'VEGETABLES' }]);
+  assert.equal(repo.activeItems(state)[0].category, 'VEGETABLES');
+});
+
 test('a failed restore is the caller’s to roll back: replaceAll swaps everything', () => {
   const { state } = kitchen('Tofu');
   repo.replaceAll(state, [repo.draftFor('Spinach')], [{ name: 'Milk', reason: 'USED',

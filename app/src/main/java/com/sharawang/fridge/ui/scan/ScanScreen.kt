@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,11 +15,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -43,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharawang.fridge.R
+import com.sharawang.fridge.data.local.FoodCategory
 import com.sharawang.fridge.data.local.StorageArea
 import com.sharawang.fridge.receipt.ReceiptImageStore
 import com.sharawang.fridge.receipt.ReceiptTextExport
@@ -174,7 +181,8 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit) {
                                 line = line,
                                 onToggle = { viewModel.toggle(index) },
                                 onRename = { viewModel.rename(index, it) },
-                                onArea = { viewModel.setArea(index, it) }
+                                onArea = { viewModel.setArea(index, it) },
+                                onCategory = { viewModel.setCategory(index, it) }
                             )
                         }
                     }
@@ -206,7 +214,8 @@ private fun ReviewRow(
     line: ReviewLine,
     onToggle: () -> Unit,
     onRename: (String) -> Unit,
-    onArea: (StorageArea) -> Unit
+    onArea: (StorageArea) -> Unit,
+    onCategory: (FoodCategory) -> Unit
 ) {
     Row(verticalAlignment = Alignment.Top) {
         Checkbox(checked = line.keep, onCheckedChange = { onToggle() })
@@ -224,7 +233,12 @@ private fun ReviewRow(
                 },
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CategoryPicker(line.category, onCategory)
                 StorageArea.entries.forEach { area ->
                     FilterChip(
                         selected = line.storageArea == area,
@@ -247,6 +261,44 @@ private fun ReviewRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
+        }
+    }
+}
+
+/**
+ * A dropdown rather than chips: thirteen categories on every line would push the list off
+ * the screen, and most lines only need the guess confirmed at a glance.
+ */
+@Composable
+private fun CategoryPicker(selected: FoodCategory, onSelect: (FoodCategory) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = true,
+            onClick = { open = true },
+            label = {
+                Text(
+                    stringResource(selected.labelRes),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            },
+            trailingIcon = {
+                Icon(
+                    Icons.Filled.ArrowDropDown,
+                    contentDescription = stringResource(R.string.section_category)
+                )
+            }
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            FoodCategory.entries.forEach { category ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(category.labelRes)) },
+                    onClick = {
+                        onSelect(category)
+                        open = false
+                    }
+                )
+            }
         }
     }
 }

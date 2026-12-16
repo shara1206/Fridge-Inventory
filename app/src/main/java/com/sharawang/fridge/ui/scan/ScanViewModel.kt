@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sharawang.fridge.AppContainer
 import com.sharawang.fridge.data.ShelfLife
+import com.sharawang.fridge.data.local.FoodCategory
 import com.sharawang.fridge.data.local.StorageArea
 import com.sharawang.fridge.data.names.NameMemory
 import com.sharawang.fridge.data.names.NameMemoryRepository
@@ -31,6 +32,8 @@ data class ReviewLine(
      * opening every item afterwards to move it to the freezer.
      */
     val storageArea: StorageArea,
+    /** Guessed from the receipt's own name, overridable per line, like [storageArea]. */
+    val category: FoodCategory,
     /** The name came from an earlier rename, or from the built-in Chinese name table. */
     val remembered: Boolean = false
 )
@@ -74,12 +77,14 @@ class ScanViewModel(
                                 line.name,
                                 chinese = Locale.getDefault().language == "zh"
                             )
+                            val guess = ShelfLife.guess(line.name)
                             ReviewLine(
                                 parsed = line,
                                 name = known ?: line.name,
                                 keep = line.confidence >= 0.7f,
                                 // The receipt's English name feeds the keyword table better.
-                                storageArea = ShelfLife.guess(line.name).storageArea,
+                                storageArea = guess.storageArea,
+                                category = guess.category,
                                 remembered = known != null
                             )
                         },
@@ -104,7 +109,6 @@ class ScanViewModel(
     fun rename(index: Int, name: String) = _uiState.update { state ->
         state.copy(
             lines = state.lines.mapIndexed { i, line ->
-                // Re-guess the area from the corrected name, unless the user already picked one.
                 if (i == index) line.copy(name = name) else line
             }
         )
@@ -114,6 +118,14 @@ class ScanViewModel(
         state.copy(
             lines = state.lines.mapIndexed { i, line ->
                 if (i == index) line.copy(storageArea = area) else line
+            }
+        )
+    }
+
+    fun setCategory(index: Int, category: FoodCategory) = _uiState.update { state ->
+        state.copy(
+            lines = state.lines.mapIndexed { i, line ->
+                if (i == index) line.copy(category = category) else line
             }
         )
     }
@@ -135,7 +147,8 @@ class ScanViewModel(
                     ReceiptEntry(
                         line = line.parsed,
                         name = line.name.trim(),
-                        storageArea = line.storageArea
+                        storageArea = line.storageArea,
+                        category = line.category
                     )
                 },
                 imagePath = imagePath

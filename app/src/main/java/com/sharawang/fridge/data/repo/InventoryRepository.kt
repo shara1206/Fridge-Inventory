@@ -5,6 +5,7 @@ import com.sharawang.fridge.data.local.AppDatabase
 import com.sharawang.fridge.data.local.ConsumptionEvent
 import com.sharawang.fridge.data.local.ConsumptionEventDao
 import com.sharawang.fridge.data.local.FinishReason
+import com.sharawang.fridge.data.local.FoodCategory
 import com.sharawang.fridge.data.local.FoodItem
 import com.sharawang.fridge.data.local.FoodItemDao
 import com.sharawang.fridge.data.local.Purchase
@@ -29,7 +30,8 @@ import kotlinx.coroutines.flow.map
 data class ReceiptEntry(
     val line: ParsedLine,
     val name: String,
-    val storageArea: StorageArea? = null
+    val storageArea: StorageArea? = null,
+    val category: FoodCategory? = null
 )
 
 /** Result of a save, so callers can tell the user which of the three things happened. */
@@ -347,12 +349,13 @@ class InventoryRepository(
                 priceCents = entry.line.priceCents,
                 purchaseId = purchaseId
             )
+            // Overrides picked on the review screen win over the guess, which would otherwise
+            // run on the renamed (often Chinese) name and land in "Other".
             addOrMerge(
-                if (entry.storageArea != null) {
-                    draft.copy(storageArea = entry.storageArea)
-                } else {
-                    draft
-                }
+                draft.copy(
+                    storageArea = entry.storageArea ?: draft.storageArea,
+                    category = entry.category ?: draft.category
+                )
             )
         }
         purchaseId

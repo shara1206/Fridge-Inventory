@@ -28,7 +28,7 @@ const ui = {
   category: null,
   store: null,
   historyFilter: 'ALL',
-  scan: null, // { text, busy, error, receipt, lines: [{ line, name, keep, storageArea }] }
+  scan: null, // { text, busy, error, receipt, lines: [{ line, name, keep, storageArea, category }] }
   form: null, // the item being edited
   snack: null,
 };
@@ -400,6 +400,9 @@ function renderScan() {
         <div class="review-meta">
           <span>${l.line.quantity !== 1 ? `× ${esc(formatQuantity(l.line.quantity))} · ` : ''}${
   l.line.priceCents != null ? esc(formatMoney(l.line.priceCents)) : esc(t('no_price'))}</span>
+          <select data-scan-category="${index}" aria-label="${esc(t('category'))}">${CATEGORIES.map((c) =>
+  `<option value="${c}"${c === l.category ? ' selected' : ''}>${esc(t(`cat_${c}`))}</option>`)
+    .join('')}</select>
           <select data-scan-area="${index}" aria-label="${esc(t('where'))}">${STORAGE_AREAS.map((a) =>
   `<option value="${a}"${a === l.storageArea ? ' selected' : ''}>${esc(t(`area_${a}`))}</option>`)
     .join('')}</select>
@@ -877,10 +880,12 @@ const actions = {
       // Low-confidence lines start unchecked so a bad parse cannot quietly pollute the list.
       lines: receipt.lines.map((line) => {
         const known = names.suggest(state.names, receipt.store, line.name, lang() === 'zh');
+        const g = guess(line.name);
         return {
           line, name: known ?? line.name, keep: line.confidence >= 0.7,
           // The receipt's English name feeds the keyword table better.
-          storageArea: guess(line.name).storageArea,
+          storageArea: g.storageArea,
+          category: g.category,
           known: known != null,
         };
       }),
@@ -896,7 +901,7 @@ const actions = {
     const kept = ui.scan.lines.filter((l) => l.keep && l.name.trim());
     await commit((s) => {
       repo.commitReceipt(s, ui.scan.receipt, kept.map((l) => ({
-        line: l.line, name: l.name.trim(), storageArea: l.storageArea,
+        line: l.line, name: l.name.trim(), storageArea: l.storageArea, category: l.category,
       })));
       s.names ??= {};
       names.learn(s.names, ui.scan.receipt.store,
@@ -967,6 +972,8 @@ document.addEventListener('change', async (event) => {
     if (el.id === 'vision-provider') prefs.vision.model = '';
     await savePrefs(prefs).catch(() => {});
     render();
+  } else if (el.dataset.scanCategory != null) {
+    ui.scan.lines[Number(el.dataset.scanCategory)].category = el.value;
   } else if (el.dataset.scanArea != null) {
     ui.scan.lines[Number(el.dataset.scanArea)].storageArea = el.value;
   } else if (el.dataset.field && ui.form && el.tagName === 'SELECT') {

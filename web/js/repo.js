@@ -205,7 +205,13 @@ export function commitReceipt(state, receipt, entries) {
       priceCents: entry.line.priceCents,
       purchaseId,
     });
-    addOrMerge(state, entry.storageArea ? { ...draft, storageArea: entry.storageArea } : draft);
+    // Overrides picked on the review screen win over the guess, which would otherwise run on
+    // the renamed (often Chinese) name and land in "Other".
+    addOrMerge(state, {
+      ...draft,
+      storageArea: entry.storageArea ?? draft.storageArea,
+      category: entry.category ?? draft.category,
+    });
   }
   return purchaseId;
 }

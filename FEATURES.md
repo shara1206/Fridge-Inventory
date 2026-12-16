@@ -30,7 +30,7 @@ or should not have it, the change updates this table instead, with the reason.
 | Paste button and numbered steps on the receipt screen | ❌ | ✅ | Android scans with the camera directly, so it has no paste step |
 | Store parsers: H-Mart, T&T, Trader Joe's, Whole Foods, Costco, Uwajimaya, Asian Family Market, generic | ✅ | ✅ | Same code and fixtures; Costco instant savings come off the item's price |
 | PCC parser | ⏳ | ⏳ | Waiting on real receipt text |
-| Review lines before adding (keep, rename, storage area) | ✅ | ✅ | |
+| Review lines before adding (keep, rename, category, storage area) | ✅ | ✅ | |
 | Share or export the receipt's OCR text | ✅ | ✅ | Same text format |
 | Remember renamed receipt lines per store, apply them on the next receipt | ✅ | ✅ | Kept in backups (`names`), both directions |
 | Built-in Chinese names for common produce (莴笋, 豆苗…) when the app is in Chinese | ✅ | ✅ | Same table; a web test compares the two |

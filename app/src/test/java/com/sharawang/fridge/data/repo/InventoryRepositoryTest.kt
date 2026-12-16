@@ -225,6 +225,18 @@ class InventoryRepositoryTest {
     }
 
     @Test
+    fun `a per-line category survives a Chinese rename`() = runTest {
+        val parsed = receipt("Lettuce Stem")
+        val kept = listOf(
+            ReceiptEntry(parsed.lines.single(), "莴笋", category = FoodCategory.VEGETABLES)
+        )
+
+        repository.commitReceipt(parsed, kept)
+
+        assertEquals(FoodCategory.VEGETABLES, repository.activeItems().first().single().category)
+    }
+
+    @Test
     fun `a receipt line merges into what is already in the kitchen`() = runTest {
         repository.addOrMerge(repository.draftFor("Bok Choy", purchasedOn = today.minusDays(1)))
         val parsed = receipt("Bok Choy")

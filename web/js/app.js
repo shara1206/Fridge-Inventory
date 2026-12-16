@@ -5,7 +5,8 @@ import { guess } from './shelf-life.js';
 import { ReceiptTextExport } from './receipt-text.js';
 import { PROVIDERS, transcribe, translateNames } from './vision.js';
 import * as names from './names.js';
-import { CARDS_PER_PAGE, labelLine, labelSheet } from './labels.js';
+import { labelLine, labelSheet } from './labels.js';
+import { renderLabelPdf } from './label-pdf.js';
 import {
   CATEGORIES, DUE_SOON_DAYS, STORAGE_AREAS, STORES, addDays, addMonths,
   daysLeft, formatMoney, formatQuantity, today,
@@ -499,18 +500,12 @@ function renderHistory() {
 
 // ---- labels ------------------------------------------------------------------
 
-function cardHtml(zone, forPrint) {
-  if (!zone) {
-    // Padding on the last printed page: a spare ruled card, not white space.
-    return `<div class="label-card blank" style="--fill:#CFCAC2">
-      <div class="label-panel">${'<i class="rule"></i>'.repeat(4)}</div></div>`;
-  }
+function cardHtml(zone) {
   const lines = zone.items.map(labelLine);
   const body = lines.length
     ? `<ul class="label-lines${lines.length > 5 ? ' two' : ''}">${lines.map((l) =>
       `<li>${esc(l)}</li>`).join('')}</ul>`
-    : (forPrint ? '<i class="rule"></i>'.repeat(4)
-      : `<p class="label-empty">${esc(t('labels_empty_card'))}</p>`);
+    : `<p class="label-empty">${esc(t('labels_empty_card'))}</p>`;
   return `<div class="label-card" style="--fill:${zone.fill};--chip:${zone.chip}">
     <span class="label-chip">${esc(t(`area_${zone.storageArea}`))}</span>
     <h3 class="label-heading">${esc(t(zone.heading))}</h3>
@@ -518,21 +513,8 @@ function cardHtml(zone, forPrint) {
   </div>`;
 }
 
-/** A4 pages, ten cards each, in the same positions as the Android PDF. */
-function printSheetHtml(sheet) {
-  const slots = [...sheet.zones];
-  while (slots.length % CARDS_PER_PAGE !== 0) slots.push(null);
-  const pages = [];
-  for (let i = 0; i < slots.length; i += CARDS_PER_PAGE) {
-    pages.push(`<section class="print-page">${slots.slice(i, i + CARDS_PER_PAGE)
-      .map((z) => cardHtml(z, true)).join('')}</section>`);
-  }
-  return pages.join('');
-}
-
 function renderLabels() {
   const sheet = labelSheet(state.items);
-  document.getElementById('print-root').innerHTML = printSheetHtml(sheet);
   return `
     <header class="bar">
       ${iconButton('back', 'nav', t('back'), 'data-value="#/"')}
@@ -541,9 +523,9 @@ function renderLabels() {
     </header>
     <main class="page">
       <p class="hint">${esc(t('labels_desc'))}</p>
-      <div class="label-grid">${sheet.printed.map((z) => cardHtml(z, false)).join('')}</div>
+      <div class="label-grid">${sheet.printed.map((z) => cardHtml(z)).join('')}</div>
       ${sheet.extra.length ? `<h2 class="section-title">${esc(t('labels_extra'))}</h2>
-        <div class="label-grid">${sheet.extra.map((z) => cardHtml(z, false)).join('')}</div>` : ''}
+        <div class="label-grid">${sheet.extra.map((z) => cardHtml(z)).join('')}</div>` : ''}
     </main>
     <nav class="actions">
       <button type="button" class="btn primary" data-action="print">
@@ -642,6 +624,21 @@ async function saveFile(name, text, type) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
+}
+
+/** iPhone home-screen apps ignore window.print(), so the sheet goes out as a PDF file. */
+async function exportLabels() {
+  let pdf;
+  try {
+    pdf = renderLabelPdf(labelSheet(state.items), {
+      area: (z) => t(`area_${z.storageArea}`),
+      heading: (z) => t(z.heading),
+    });
+  } catch (e) {
+    showSnack(t('labels_failed', e.message));
+    return;
+  }
+  await saveFile(`fridge-labels-${today()}.pdf`, pdf, 'application/pdf');
 }
 
 async function exportBackup() {
@@ -912,7 +909,7 @@ const actions = {
     go('#/');
   },
   export: exportBackup,
-  print: () => window.print(),
+  print: exportLabels,
   'export-receipts': async () => {
     const text = ReceiptTextExport.format([...state.purchases].reverse());
     if (await saveFile(`fridge-receipts-${today()}.txt`, text, 'text/plain')) {

@@ -24,8 +24,10 @@ Android read the text either way.
 - **Live Text.** Open the receipt photo, touch and hold the text, Select All, Copy, then tap
   Paste on the "Add from receipt" screen.
 
-Zone labels: the tag button on the list opens them; Print, then Save as PDF or send to a
-printer. Same ten cards and A4 layout as the Android PDF.
+Zone labels: the tag button on the list opens them; the button makes a PDF (`js/label-pdf.js`,
+a port of `LabelPdf.kt`) and opens the share sheet, where Print and Save to Files are. Same ten
+cards and A4 layout as the Android PDF. It does not use `window.print()`, which an iPhone
+home-screen app silently ignores.
 
 Not in the web version: daily expiry notifications (web push needs a server, and this app
 talks to none) and on-device OCR (see above). `FEATURES.md` at

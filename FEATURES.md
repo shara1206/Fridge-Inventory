@@ -46,7 +46,7 @@ or should not have it, the change updates this table instead, with the reason.
 | Reminder banner when there is no backup from the last 14 days | ✅ | ✅ | Uninstalling Android, or clearing Safari data, deletes everything |
 | **Other** | | | |
 | Daily expiry notification | ✅ | ❌ | Web push needs a server; the app talks to none |
-| Printable zone labels (A4, ten cards a page) | ✅ | ✅ | Android writes a PDF; web prints, or saves as PDF from the print screen |
+| Printable zone labels (A4, ten cards a page) | ✅ | ✅ | Both make the same PDF file; web hands it to the share sheet (Print, Save to Files), since iPhone home-screen apps ignore `window.print()` |
 | English and Chinese, with a per-app language choice | ✅ | ✅ | Android 13+: Settings › Apps › Fridge › Language; web: its own Settings |
 | Light and dark theme, Morandi palette | ✅ | ✅ | |
 | Works offline, no network access | ✅ | ✅ | Web: except the opt-in receipt photo reading above |
